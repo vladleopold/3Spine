@@ -1,0 +1,93 @@
+name: Diagnose public Studio planner (synthetic 2-layer source)
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/diagnose-studio-plan.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 3spine-studio-plan-canary
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'vladleopold/3Spine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify production three times with synthetic source-preserving scenes and ZIPs
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs/promises';
+          const img = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO/Vdr0AAAAASUVORK5CYII=';
+          const layers = ['body', 'highlight'].map(id => ({id, image: img, bounds: {x: 0, y: 0, width: 1, height: 1}}));
+          const body = {
+            image: img,
+            layers,
+            description: 'Two-layer 2D bounce together, short hold and settle, preserve both layers',
+            instructions: 'Preserve both source layers, setup and draw order.'
+          };
+          const headers = {origin: 'https://spineanimator.github.io', 'content-type': 'application/json'};
+          const base = 'https://spine-studio.spine-animator-f8692224.workers.dev';
+          for (let iteration = 1; iteration <= 3; iteration++) {
+            console.log('QA_ITERATION', iteration);
+            const planRes = await fetch(base + '/api/plan', {
+              method: 'POST',
+              headers,
+              body: JSON.stringify(body),
+              signal: AbortSignal.timeout(25000)
+            });
+            const raw = await planRes.text();
+            console.log('QA_PLAN_HTTP', planRes.status);
+            if (!planRes.ok) {
+              console.error('QA_PLAN_ERROR', raw.slice(0, 800));
+              process.exit(1);
+            }
+            const plan = JSON.parse(raw);
+            const nodes = plan.scene?.nodes || [];
+            const clips = plan.scene?.clips || [];
+            console.log('QA_SCENE', JSON.stringify({
+              nodes: nodes.length,
+              clips: clips.length,
+              valid: plan.validation,
+              drawOrder: plan.scene?.drawOrder
+            }));
+            if (nodes.length < 2 || clips.length < 1 ||
+                plan.validation?.initialPosePreserved !== true ||
+                plan.validation?.drawOrderPreserved !== true ||
+                plan.validation?.sourceLayers !== 2) {
+              throw Error('Invalid source-preserving 2-layer scene');
+            }
+            const buildRes = await fetch('https://spine-generator.spine-animator-f8692224.workers.dev/api/build', {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({canvas: {width: 1, height: 1}, layers, scene: plan.scene}),
+              signal: AbortSignal.timeout(25000)
+            });
+            console.log('QA_ZIP_HTTP', buildRes.status, buildRes.headers.get('content-type'));
+            if (!buildRes.ok) {
+              console.error('QA_ZIP_ERROR', (await buildRes.text()).slice(0, 800));
+              process.exit(1);
+            }
+            const zip = Buffer.from(await buildRes.arrayBuffer());
+            if (zip.length < 200 || zip.subarray(0, 4).toString('hex') !== '504b0304') {
+              throw Error('Invalid ZIP result');
+            }
+            await fs.writeFile('/tmp/qa-spine.zip', zip);
+            console.log('QA_SPINE_ZIP_BYTES', zip.length);
+            console.log('QA_ITERATION_PASS', iteration);
+          }
+          NODE
+          unzip -t /tmp/qa-spine.zip | tail -n 4
+          unzip -Z -1 /tmp/qa-spine.zip | grep -x 'skeleton.json'
+          unzip -Z -1 /tmp/qa-spine.zip | grep -E '^images/.+\.png$'
+          echo PRODUCTION_TWO_LAYER_SCENE_AND_ZIP_TRIPLICATE_PASS
