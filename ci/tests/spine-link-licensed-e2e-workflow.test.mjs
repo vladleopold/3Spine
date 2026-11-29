@@ -45,20 +45,20 @@ test('runner executes the public E2E harness and uploads only its diagnostic log
 });
 
 test('harness proves licensed export, source-byte integrity, browser rendering and cleanup', () => {
-  assert.ok(harness.includes("conversionStatus,'ready'"));
-  assert.ok(harness.includes('entry.skeleton'));
-  assert.ok(harness.includes('entry.atlas'));
-  assert.ok(harness.includes('entry.textures'));
+  assert.match(harness, /conversionStatus,\s*'ready'/);
+  assert.ok(harness.includes('exported.skeleton'));
+  assert.ok(harness.includes('exported.atlas'));
+  assert.ok(harness.includes('exported.textures'));
   assert.match(harness, /source bytes changed in storage/i);
   assert.ok(harness.includes('Chromium Spine canvas did not change frames'));
-  assert.ok(harness.includes('width:1280,height:800'));
-  assert.ok(harness.includes('width:390,height:844'));
+  assert.match(harness, /width:\s*1280,\s*height:\s*800/);
+  assert.match(harness, /width:\s*390,\s*height:\s*844/);
   assert.ok(harness.includes('delete-entry'));
 });
 
 test('harness retries transient backend GitHub API rate limits', () => {
-  assert.match(harness, /response.status === 429 \\|\\| response.status === 503/);
-  assert.match(harness, /data.retryAfter \\?\\? response.headers.get\\('Retry-After'\\)/);
+  assert.ok(harness.includes('response.status === 429 ||'));
+  assert.ok(harness.includes("data.retryAfter ?? response.headers.get('Retry-After')"));
   assert.ok(harness.includes('await delay(retryAfter * 1000)'));
 });
 
