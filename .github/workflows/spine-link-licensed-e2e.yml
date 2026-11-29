@@ -50,7 +50,9 @@ jobs:
         run: npm ci
 
       - name: Test secretless public runner contract
-        run: node --test ci/tests/spine-link-licensed-e2e-workflow.test.mjs
+        run: |
+          node --check ci/spine-link-full-cloud-e2e.mjs
+          node --test ci/tests/spine-link-licensed-e2e-workflow.test.mjs
 
       - name: Fetch official Spine 4.3 Spineboy fixture
         if: github.event_name != 'pull_request'
