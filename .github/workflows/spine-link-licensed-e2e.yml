@@ -1,24 +1,24 @@
-name: Spine-Link licensed E2E (private source, public runner)
+name: Spine-Link licensed E2E (secretless public runner)
 
 on:
   pull_request:
     paths:
       - '.github/workflows/spine-link-licensed-e2e.yml'
+      - 'ci/spine-link-full-cloud-e2e.mjs'
       - 'ci/tests/spine-link-licensed-e2e-workflow.test.mjs'
+      - 'package.json'
+      - 'package-lock.json'
       - 'README.md'
   push:
     branches: [main]
     paths:
       - '.github/workflows/spine-link-licensed-e2e.yml'
+      - 'ci/spine-link-full-cloud-e2e.mjs'
       - 'ci/tests/spine-link-licensed-e2e-workflow.test.mjs'
+      - 'package.json'
+      - 'package-lock.json'
       - 'README.md'
   workflow_dispatch:
-    inputs:
-      pr_number:
-        description: Private 3Spine-core pull request to test
-        required: false
-        default: '116'
-        type: string
   schedule:
     - cron: '17 * * * *'
 
@@ -26,99 +26,34 @@ permissions:
   contents: read
 
 concurrency:
-  group: spine-link-licensed-e2e-pr-${{ inputs.pr_number || '116' }}
+  group: spine-link-licensed-e2e-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   licensed-cloud-e2e:
-    name: Private 3Spine-core PR • public Ubuntu 24.04
+    name: Licensed Spine-Link cloud E2E • public Ubuntu 24.04
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - name: Checkout public runner contract
+      - name: Checkout public runner and E2E harness
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Set up Node.js for public runner contract
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Test public runner security and workflow contract
-        run: node --test ci/tests/spine-link-licensed-e2e-workflow.test.mjs
-
-      - name: Resolve exact HEAD of private pull request
-        id: source
-        shell: bash
-        env:
-          SOURCE_REPO_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN }}
-          PRIVATE_PR_NUMBER: ${{ inputs.pr_number || '116' }}
-        run: |
-          set -euo pipefail
-          if [ -z "${SOURCE_REPO_TOKEN:-}" ]; then
-            echo "::error::Missing SOURCE_REPO_TOKEN in public repository vladleopold/3Spine."
-            echo "Create a fine-grained token with read-only Contents and Pull requests access to vladleopold/3Spine-core."
-            exit 1
-          fi
-          if ! [[ "$PRIVATE_PR_NUMBER" =~ ^[0-9]+$ ]]; then
-            echo "::error::PR number must be a positive integer."
-            exit 1
-          fi
-
-          response="$(mktemp)"
-          trap 'rm -f "$response"' EXIT
-          curl --fail --silent --show-error \
-            --header "Accept: application/vnd.github+json" \
-            --header "Authorization: Bearer $SOURCE_REPO_TOKEN" \
-            --header "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/vladleopold/3Spine-core/pulls/$PRIVATE_PR_NUMBER" \
-            --output "$response"
-
-          state="$(jq -r '.state // empty' "$response")"
-          merged="$(jq -r '.merged // false' "$response")"
-          if [ "$state" != "open" ] || [ "$merged" = "true" ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Private PR #$PRIVATE_PR_NUMBER is $state (merged=$merged); no E2E run is required." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          head_repo="$(jq -r '.head.repo.full_name // empty' "$response")"
-          if [ "$head_repo" != "vladleopold/3Spine-core" ]; then
-            echo "::error::PR head is not from the trusted vladleopold/3Spine-core repository."
-            exit 1
-          fi
-
-          sha="$(jq -er '.head.sha' "$response")"
-          echo "pr_number=$PRIVATE_PR_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "Resolved private PR #$PRIVATE_PR_NUMBER at $sha"
-
-      - name: Checkout exact private source SHA
-        if: steps.source.outputs.skip != 'true'
-        uses: actions/checkout@v4
-        with:
-          repository: vladleopold/3Spine-core
-          ref: ${{ steps.source.outputs.sha }}
-          token: ${{ secrets.SOURCE_REPO_TOKEN }}
-          path: private-source
-          persist-credentials: false
-
-      - name: Set up Node.js for private source
-        if: steps.source.outputs.skip != 'true'
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: private-source/package-lock.json
 
-      - name: Install locked private-source dependencies
-        if: steps.source.outputs.skip != 'true'
-        working-directory: private-source
+      - name: Install pinned public E2E dependencies
         run: npm ci
 
+      - name: Test secretless public runner contract
+        run: node --test ci/tests/spine-link-licensed-e2e-workflow.test.mjs
+
       - name: Fetch official Spine 4.3 Spineboy fixture
-        if: steps.source.outputs.skip != 'true'
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
@@ -126,25 +61,25 @@ jobs:
           test -s "$RUNNER_TEMP/spine-runtimes/examples/spineboy/spineboy-ess.spine"
           test -s "$RUNNER_TEMP/spine-runtimes/examples/spineboy/license.txt"
           test -d "$RUNNER_TEMP/spine-runtimes/examples/spineboy/images"
-          mkdir -p private-source/official/examples
-          cp -a "$RUNNER_TEMP/spine-runtimes/examples/spineboy" private-source/official/examples/spineboy
-          test "$(find private-source/official/examples/spineboy/images -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) | wc -l)" -ge 30
+          mkdir -p official/examples
+          cp -a "$RUNNER_TEMP/spine-runtimes/examples/spineboy" official/examples/spineboy
+          image_count="$(find official/examples/spineboy/images -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) | wc -l)"
+          test "$image_count" -ge 30
+          echo "Official Spineboy fixture ready: $image_count image files."
 
       - name: Install Chromium and Linux dependencies
-        if: steps.source.outputs.skip != 'true'
-        working-directory: private-source
+        if: github.event_name != 'pull_request'
         run: npx playwright install --with-deps chromium
 
-      - name: Run licensed cloud conversion and browser playback acceptance
-        if: steps.source.outputs.skip != 'true'
+      - name: Run licensed cloud conversion and Chromium playback acceptance
+        if: github.event_name != 'pull_request'
         id: e2e
-        working-directory: private-source
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p artifacts
           set +e
-          timeout --signal=TERM --kill-after=30s 30m node scripts/spine-link-full-cloud-e2e.mjs 2>&1 | tee artifacts/spine-link-licensed-e2e.log
+          timeout --signal=TERM --kill-after=30s 30m node ci/spine-link-full-cloud-e2e.mjs 2>&1 | tee artifacts/spine-link-licensed-e2e.log
           status=${PIPESTATUS[0]}
           set -e
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
@@ -153,12 +88,12 @@ jobs:
             exit "$status"
           fi
 
-      - name: Upload diagnostics only (never private source)
-        if: always() && steps.source.outputs.skip != 'true'
+      - name: Upload diagnostics only
+        if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: spine-link-licensed-e2e-pr-${{ steps.source.outputs.pr_number || inputs.pr_number || '116' }}-${{ github.run_id }}
-          path: private-source/artifacts/spine-link-licensed-e2e.log
+          name: spine-link-licensed-e2e-${{ github.run_id }}
+          path: artifacts/spine-link-licensed-e2e.log
           if-no-files-found: warn
           retention-days: 7
 
@@ -169,12 +104,12 @@ jobs:
           {
             echo "## Spine-Link licensed cloud E2E"
             echo
-            echo "- Runner repository: vladleopold/3Spine (public)"
-            echo "- Runner: ubuntu-24.04 (standard GitHub-hosted)"
-            echo "- Private source: vladleopold/3Spine-core"
-            echo "- Private PR: #${{ steps.source.outputs.pr_number || inputs.pr_number || '116' }}"
-            echo "- Exact source SHA: ${{ steps.source.outputs.sha || 'not-resolved' }}"
+            echo "- Runner: vladleopold/3Spine (public), ubuntu-24.04"
+            echo "- Cross-repository token or Actions secret: not required"
+            echo "- Private source checkout: not used"
+            echo "- Pull request runs: non-mutating contract checks only"
+            echo "- Push to main / schedule / manual dispatch: live licensed export and Chromium playback"
             echo "- E2E exit code: ${{ steps.e2e.outputs.exit_code || 'not-run' }}"
-            echo "- Required: licensed export, JSON + atlas + textures, unchanged source bytes, and changing Chromium canvas frames at desktop and mobile sizes."
-            echo "- Uploaded artifact contains only the diagnostic log; private source and fixture are never uploaded."
+            echo "- Acceptance: Spine JSON, atlas, textures, source-byte integrity, changing Chromium canvas frames on desktop and mobile, and cleanup."
+            echo "- Artifact: diagnostic log only."
           } >> "$GITHUB_STEP_SUMMARY"
