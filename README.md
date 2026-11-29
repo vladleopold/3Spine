@@ -1,4 +1,4 @@
-# 3Spine — public web interface and CI runner
+# 3Spine — public web interface and secretless CI runner
 
 **Website:** https://vladleopold.github.io/3Spine/
 
@@ -11,32 +11,25 @@ The website is served by the public personal GitHub Pages repository `vladleopol
 
 ## Public GitHub Actions runner
 
-This repository also hosts the public runner workflow for the licensed Spine-Link cloud acceptance test. It uses standard ephemeral `ubuntu-24.04` GitHub-hosted runners in this **public** repository.
+This repository hosts the Spine-Link live acceptance harness on standard ephemeral `ubuntu-24.04` GitHub-hosted runners in this **public** repository.
 
-The workflow:
-- reads the selected pull request's exact HEAD SHA from the private `vladleopold/3Spine-core` repository;
-- checks out that SHA into the temporary runner using a read-only `SOURCE_REPO_TOKEN`;
-- runs the private repository's existing unit tests and licensed Spine-Link browser E2E;
-- uploads only the diagnostic log, never the private checkout or project source.
+The runner is self-contained:
+- the E2E harness is stored in this public repository;
+- Playwright is pinned in `package.json` and `package-lock.json`;
+- the official Spine 4.3 Spineboy fixture and its `license.txt` are fetched from the public EsotericSoftware runtime repository at job time;
+- the workflow tests the live Spine-Link API, licensed conversion, published JSON/atlas/textures, unchanged source bytes, and real Chromium WebGL playback on desktop and mobile;
+- the temporary test project is deleted by the harness, and only the diagnostic log is uploaded.
 
-The private source is not copied into this repository's Git history. Checkout credentials are not persisted on the runner, and the token is never written to logs or artifacts.
+**No personal access token, cross-repository credential, Actions secret, private-source checkout, or self-hosted runner is needed.**
 
-### Required repository secret
+Pull-request runs execute only the non-mutating workflow contract tests. Runs on `main`, hourly schedule, or manual dispatch execute the live cloud conversion and browser acceptance.
 
-Configure `SOURCE_REPO_TOKEN` in this public repository as a fine-grained token with access to **only** `vladleopold/3Spine-core` and:
-- Contents: Read-only
-- Pull requests: Read-only
+### Scope
 
-Set it using GitHub CLI:
-
-```bash
-gh secret set SOURCE_REPO_TOKEN --repo vladleopold/3Spine
-```
-
-Do not put the token in a file, workflow input, commit, or artifact.
+This secretless workflow validates the **currently deployed Spine-Link service and licensed conversion path**. It does not check out or test arbitrary unmerged source changes from `3Spine-core`. That repository's source, backend, licensed editor, and development history remain private.
 
 ## Private components remain private
 
 **Not included:** the proprietary 3Spine engine, backend, licensed Spine Editor, source assets, private development repository history, or CI credentials. Those remain private.
 
-Browser requests are handled by separately hosted services. Publishing the interface and the runner orchestration does not publish the engine or make the complete processing pipeline publicly auditable.
+Browser requests are handled by separately hosted services. Publishing the interface and the acceptance harness does not publish the engine or make the complete processing pipeline publicly auditable.
