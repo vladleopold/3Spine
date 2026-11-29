@@ -65,11 +65,11 @@ test('harness retries transient backend GitHub API rate limits', () => {
 
 test('harness uses the real Spine-Link upload API and never calls staging-only pseudo actions', () => {
   assert.match(harness, /action:\s*'put-file'/);
-  assert.match(harness, /action:\s*'multipart-upload-chunk'/);
-  assert.match(harness, /action:\s*'reassemble-file'/);
-  assert.match(harness, /action:\s*'update-index'/);
-  assert.match(harness, /action:\s*'get-entry'/);
-  assert.match(harness, /action:\s*'delete-entry'/);
+  assert.ok(harness.includes("call('multipart-upload-chunk'"));
+  assert.ok(harness.includes("call('reassemble-file'"));
+  assert.ok(harness.includes("call('update-index'"));
+  assert.ok(harness.includes("call('get-entry'"));
+  assert.ok(harness.includes("call('delete-entry'"));
   assert.match(harness, /sourceKind:\s*'spine-project'/);
   assert.match(harness, /conversionStatus:\s*'pending'/);
   assert.match(harness, /dataScience:\s*\{\s*enabled:\s*false\s*\}/);
@@ -77,7 +77,7 @@ test('harness uses the real Spine-Link upload API and never calls staging-only p
 });
 
 test('harness registers in a discovered sharded library collection', () => {
-  assert.match(harness, /library(?:_\\d+)?/);
+  assert.match(harness, /library(?:_\d+)?/);
   assert.match(harness, /listLibraryCollections/);
   assert.match(harness, /entry\.previewPath/);
   assert.match(harness, /settings:\s*\{[^}]*basePath/);
