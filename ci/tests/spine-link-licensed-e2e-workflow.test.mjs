@@ -3,47 +3,55 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const workflow = fs.readFileSync('.github/workflows/spine-link-licensed-e2e.yml', 'utf8');
+const harness = fs.readFileSync('ci/spine-link-full-cloud-e2e.mjs', 'utf8');
+const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 
-test('Spine-Link acceptance runs on standard public Ubuntu hosted runners', () => {
-  assert.match(workflow, /runs-on: ubuntu-24\.04/);
+test('licensed acceptance runs on standard public Ubuntu runners', () => {
+  assert.match(workflow, /runs-on: ubuntu-24\\.04/);
   assert.match(workflow, /^  pull_request:/m);
   assert.match(workflow, /^  workflow_dispatch:/m);
   assert.match(workflow, /^  schedule:/m);
+  assert.match(workflow, /branches: \\[main\\]/);
   assert.doesNotMatch(workflow, /runs-on: self-hosted/);
 });
 
-test('private source access is explicit and read-only', () => {
-  assert.match(workflow, /SOURCE_REPO_TOKEN/);
-  assert.match(workflow, /token: \$\{\{ secrets\.SOURCE_REPO_TOKEN \}\}/);
-  assert.match(workflow, /persist-credentials: false/);
-  assert.match(workflow, /permissions:\n  contents: read/);
-  assert.doesNotMatch(workflow, /permissions:\n  contents: write/);
+test('runner is secretless and never checks out private source', () => {
+  assert.doesNotMatch(workflow, /SOURCE_REPO_TOKEN|secrets\\.|private-source|repository: vladleopold\\/3Spine-core/);
+  assert.match(workflow, /permissions:\\n  contents: read/);
+  assert.doesNotMatch(workflow, /permissions:\\n  contents: write/);
 });
 
-test('runner resolves and checks out the immutable private PR HEAD SHA', () => {
-  assert.match(workflow, /repos\/vladleopold\/3Spine-core\/pulls\//);
-  assert.match(workflow, /head\.sha/);
-  assert.match(workflow, /ref: \$\{\{ steps\.source\.outputs\.sha \}\}/);
-  assert.match(workflow, /repository: vladleopold\/3Spine-core/);
+test('public harness dependencies are pinned and installed from this repository', () => {
+  assert.equal(manifest.private, true);
+  assert.equal(manifest.type, 'module');
+  assert.equal(manifest.devDependencies?.playwright, '1.48.0');
+  assert.match(workflow, /npm ci/);
+  assert.match(workflow, /npm exec playwright install --with-deps chromium/);
 });
 
-test('runner executes the private repository test suite and existing licensed E2E', () => {
-  assert.match(workflow, /run: npm ci/);
-  assert.match(workflow, /playwright install --with-deps chromium/);
-  assert.match(workflow, /node scripts\/spine-link-full-cloud-e2e\.mjs/);
+test('official Spine 4.3 fixture is downloaded with its license at runtime', () => {
+  assert.match(workflow, /EsotericSoftware\\/spine-runtimes\\.git/);
+  assert.match(workflow, /--branch 4\\.3/);
+  assert.match(workflow, /spineboy-ess\\.spine/);
+  assert.match(workflow, /license\\.txt/);
+  assert.match(workflow, /official\\/examples\\/spineboy/);
 });
 
-test('official Spine 4.3 fixture is used without committing it to the public repo', () => {
-  assert.match(workflow, /EsotericSoftware\/spine-runtimes\.git/);
-  assert.match(workflow, /--branch 4\.3/);
-  assert.match(workflow, /spineboy-ess\.spine/);
-  assert.match(workflow, /license\.txt/);
+test('runner executes the public E2E harness and uploads only its diagnostic log', () => {
+  assert.match(workflow, /node ci\\/spine-link-full-cloud-e2e\\.mjs/);
+  assert.match(workflow, /path: artifacts\\/spine-link-licensed-e2e\\.log/);
+  const uploadStep = workflow.split('- name: Upload diagnostics only')[1] || '';
+  assert.doesNotMatch(uploadStep, /private-source|official\\/examples/);
 });
 
-test('only the diagnostic log is uploaded; private source and assets are excluded', () => {
-  const uploadStep = workflow.split('- name: Upload diagnostics only (never private source)')[1] || '';
-  assert.match(uploadStep, /path: private-source\/artifacts\/spine-link-licensed-e2e\.log/);
-  assert.doesNotMatch(uploadStep, /path: private-source(?:\s|$)/m);
-  assert.doesNotMatch(uploadStep, /path: private-source\/\*\*/);
-  assert.match(workflow, /persist-credentials: false/);
+test('harness proves licensed export, source-byte integrity, browser rendering and cleanup', () => {
+  assert.match(harness, /conversionStatus,'ready'/);
+  assert.match(harness, /entry\\.skeleton/);
+  assert.match(harness, /entry\\.atlas/);
+  assert.match(harness, /entry\\.textures/);
+  assert.match(harness, /Source bytes changed in storage/);
+  assert.match(harness, /Chromium Spine canvas did not change frames/);
+  assert.match(harness, /width:1280,height:800/);
+  assert.match(harness, /width:390,height:844/);
+  assert.match(harness, /delete-entry/);
 });
