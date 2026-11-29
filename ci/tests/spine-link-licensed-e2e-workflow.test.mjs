@@ -79,7 +79,7 @@ test('harness uses the real Spine-Link upload API and never calls staging-only p
 test('harness registers in a discovered sharded library collection', () => {
   assert.match(harness, /library(?:_\d+)?/);
   assert.match(harness, /listLibraryCollections/);
-  assert.match(harness, /entry\.previewPath/);
+  assert.ok(harness.includes('previewPath: uploadPath'));
   assert.match(harness, /settings:\s*\{[^}]*basePath/);
 });
 
