@@ -24,6 +24,12 @@ The runner is self-contained:
 
 Pull-request runs execute only the non-mutating workflow contract tests. Runs on `main`, hourly schedule, or manual dispatch execute the live cloud conversion and browser acceptance.
 
+## Private core Actions
+
+The privileged workflow catalogue and run history are maintained in the private [3Spine-core Actions](https://github.com/vladleopold/3Spine-core/actions) repository. See [the complete 27-workflow inventory and public/private execution boundary](docs/CORE-ACTIONS.md).
+
+These workflows are not duplicated into this public repository: several perform repository migrations, branch deletion, Pages changes, Cloudflare deployments, credential rotation, or private/licensed asset operations. The public repository remains a secretless frontend and acceptance runner; privileged execution stays in the private core.
+
 ### Scope
 
 This secretless workflow validates the **currently deployed Spine-Link service and licensed conversion path**. It does not check out or test arbitrary unmerged source changes from `3Spine-core`. That repository's source, backend, licensed editor, and development history remain private.
