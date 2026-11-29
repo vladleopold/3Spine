@@ -132,6 +132,6 @@ test('public repository links to the private core Actions catalogue without impo
     'sync-public-pages.yml'
   ];
   for (const filename of expectedWorkflows) assert.ok(catalogue.includes(filename), `Missing core workflow: ${filename}`);
-  assert.match(catalogue, /27 workflows/);
+  assert.match(catalogue, /27 root-level GitHub workflow files/);
   assert.match(catalogue, /not copied as executable workflows/i);
 });
