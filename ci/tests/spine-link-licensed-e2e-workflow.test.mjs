@@ -83,6 +83,12 @@ test('harness registers in a discovered sharded library collection', () => {
   assert.match(harness, /settings:\s*\{[^}]*basePath/);
 });
 
+test('honours long GitHub Retry-After windows within a bounded E2E retry budget', () => {
+  assert.ok(harness.includes('const maxRateLimitWaitMs = 30 * 60 * 1000'));
+  assert.ok(harness.includes('retryAfter * 1000 <= retryDeadline - Date.now()'));
+  assert.ok(harness.includes('MAX_RATE_LIMIT_WAIT_EXHAUSTED'));
+});
+
 test('rate-limit retry fits inside the hosted job timeout', () => {
   assert.ok(workflow.includes('timeout --signal=TERM --kill-after=30s 40m node ci/spine-link-full-cloud-e2e.mjs'));
   assert.ok(workflow.includes('timeout-minutes: 45'));

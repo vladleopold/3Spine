@@ -33,6 +33,10 @@ let uploadPath = '';
 let indexed = false;
 let deleted = false;
 
+// Honor upstream GitHub Retry-After values while keeping the live E2E bounded.
+const maxRateLimitWaitMs = 30 * 60 * 1000;
+const retryDeadline = Date.now() + maxRateLimitWaitMs;
+
 function sha256(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');
 }
@@ -83,22 +87,27 @@ async function call(action, body = {}) {
 
     const rateLimited = response.status === 429 ||
       (response.status === 503 && data.code === 'GITHUB_API_RATE_LIMIT');
-    if (rateLimited && attempt < 4) {
+    if (rateLimited) {
+      if (attempt >= 4) {
+        throw new Error('MAX_RATE_LIMIT_WAIT_EXHAUSTED: storage API retry attempts exhausted');
+      }
       const retryAfter = Math.ceil(Number(
         data.retryAfter ?? response.headers.get('Retry-After') ?? (2 ** (attempt + 1)),
       ));
-      if (Number.isFinite(retryAfter) && retryAfter > 0 && retryAfter <= 300) {
+      if (Number.isFinite(retryAfter) && retryAfter > 0 &&
+          retryAfter * 1000 <= retryDeadline - Date.now()) {
         console.warn('Spine-Link API rate limited; retrying ' + action + ' after ' + retryAfter + 's');
         await delay(retryAfter * 1000);
         continue;
       }
+      throw new Error('MAX_RATE_LIMIT_WAIT_EXHAUSTED: server Retry-After exceeds the remaining 30-minute E2E retry budget');
     }
     if (!response.ok || data.ok !== true) {
       throw new Error(action + ' HTTP ' + response.status + ' ' + JSON.stringify(data).slice(0, 500));
     }
     return data;
   }
-  throw new Error(action + ' exhausted rate-limit retries');
+  throw new Error('MAX_RATE_LIMIT_WAIT_EXHAUSTED: storage API retry attempts exhausted');
 }
 
 async function uploadFile(file) {
