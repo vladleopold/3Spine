@@ -41,8 +41,9 @@ test('official Spine 4.3 fixture is used without committing it to the public rep
 });
 
 test('only the diagnostic log is uploaded; private source and assets are excluded', () => {
-  assert.match(workflow, /path: private-source\/artifacts\/spine-link-licensed-e2e\.log/);
-  assert.doesNotMatch(workflow, /path: private-source\s*$/m);
-  assert.doesNotMatch(workflow, /path: private-source\/\*\*/);
+  const uploadStep = workflow.split('- name: Upload diagnostics only (never private source)')[1] || '';
+  assert.match(uploadStep, /path: private-source\/artifacts\/spine-link-licensed-e2e\.log/);
+  assert.doesNotMatch(uploadStep, /path: private-source(?:\s|$)/m);
+  assert.doesNotMatch(uploadStep, /path: private-source\/\*\*/);
   assert.match(workflow, /persist-credentials: false/);
 });
