@@ -16,6 +16,7 @@ This repository is the **public frontend and secretless live-service acceptance 
 Public workflows maintained here:
 - [Frontend smoke CI](https://github.com/vladleopold/3Spine/actions/workflows/frontend-smoke.yml) — checks browser entrypoints, JavaScript syntax, and the public runner contract.
 - [Spine-Link licensed cloud E2E](https://github.com/vladleopold/3Spine/actions/workflows/spine-link-licensed-e2e.yml) — validates the deployed conversion service and real Chromium playback without checking out the private core.
+- [Studio planner diagnostic](https://github.com/vladleopold/3Spine/actions/workflows/diagnose-studio-plan.yml) — sends only synthetic two-layer input to the public planner and ZIP builder and verifies the returned package.
 
 The workflow boundary is intentional: workflows that require Cloudflare credentials, private GitHub tokens, the Spine Editor license/installer, private source checkout, a private runner, or writes to private project storage stay in `3Spine-core` or their dedicated private execution repositories. They are **not copied wholesale** into this public repository. The public runner never checks out the private core.
 
@@ -30,13 +31,13 @@ The runner is self-contained:
 - the workflow tests the live Spine-Link API, licensed conversion, published JSON/atlas/textures, unchanged source bytes, and real Chromium WebGL playback on desktop and mobile;
 - the temporary test project is deleted by the harness, and only the diagnostic log is uploaded.
 
-**No personal access token, cross-repository credential, Actions secret, private-source checkout, or self-hosted runner is needed.**
+**No personal access token, cross-repository credential, Actions secret, private-source checkout, or self-hosted runner is needed by the public E2E workflow.**
 
 Pull-request runs execute only the non-mutating workflow contract tests. Runs on `main`, hourly schedule, or manual dispatch execute the live cloud conversion and browser acceptance.
 
 ### Scope
 
-This secretless workflow validates the **currently deployed Spine-Link service and licensed conversion path**. It does not check out or test arbitrary unmerged source changes from `3Spine-core`. That repository's source, backend, licensed editor, and project assets remain private.
+The secretless E2E workflow validates the **currently deployed Spine-Link service and licensed conversion path**. The Studio diagnostic uses synthetic source layers only. Neither workflow checks out or tests arbitrary unmerged source changes from `3Spine-core`. That repository's source, backend, licensed editor, and project assets remain private.
 
 ## Private components remain private
 
