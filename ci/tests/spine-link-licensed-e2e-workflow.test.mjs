@@ -45,21 +45,42 @@ test('runner executes the public E2E harness and uploads only its diagnostic log
 });
 
 test('harness proves licensed export, source-byte integrity, browser rendering and cleanup', () => {
-  assert.ok(harness.includes("conversionStatus,'ready'"));
-  assert.ok(harness.includes('entry.skeleton'));
-  assert.ok(harness.includes('entry.atlas'));
-  assert.ok(harness.includes('entry.textures'));
+  assert.match(harness, /conversionStatus,\s*'ready'/);
+  assert.ok(harness.includes('exported.skeleton'));
+  assert.ok(harness.includes('exported.atlas'));
+  assert.ok(harness.includes('exported.textures'));
   assert.match(harness, /source bytes changed in storage/i);
   assert.ok(harness.includes('Chromium Spine canvas did not change frames'));
-  assert.ok(harness.includes('width:1280,height:800'));
-  assert.ok(harness.includes('width:390,height:844'));
+  assert.match(harness, /width:\s*1280,\s*height:\s*800/);
+  assert.match(harness, /width:\s*390,\s*height:\s*844/);
   assert.ok(harness.includes('delete-entry'));
 });
 
 test('harness retries transient backend GitHub API rate limits', () => {
-  assert.ok(harness.includes('response.status === 429'));
-  assert.ok(harness.includes('data.retryAfter'));
+  assert.ok(harness.includes('response.status === 429 ||'));
+  assert.ok(harness.includes("data.retryAfter ?? response.headers.get('Retry-After')"));
   assert.ok(harness.includes('await delay(retryAfter * 1000)'));
+});
+
+
+test('harness uses the real Spine-Link upload API and never calls staging-only pseudo actions', () => {
+  assert.match(harness, /action:\s*'put-file'/);
+  assert.ok(harness.includes("call('multipart-upload-chunk'"));
+  assert.ok(harness.includes("call('reassemble-file'"));
+  assert.ok(harness.includes("call('update-index'"));
+  assert.ok(harness.includes("call('get-entry'"));
+  assert.ok(harness.includes("call('delete-entry'"));
+  assert.match(harness, /sourceKind:\s*'spine-project'/);
+  assert.match(harness, /entry\.conversionStatus = 'pending'/);
+  assert.match(harness, /dataScience:\s*\{\s*enabled:\s*false\s*\}/);
+  assert.doesNotMatch(harness, /stage-blob|background-finalize-fast/);
+});
+
+test('harness registers in a discovered sharded library collection', () => {
+  assert.match(harness, /library(?:_\d+)?/);
+  assert.match(harness, /listLibraryCollections/);
+  assert.ok(harness.includes('previewPath: uploadPath'));
+  assert.match(harness, /settings:\s*\{[^}]*basePath/);
 });
 
 test('rate-limit retry fits inside the hosted job timeout', () => {
