@@ -25,17 +25,31 @@ assert.equal(imageFiles.length>=30,true,'expected authentic official image folde
 let collection='',published=false,deleted=false;
 
 async function call(action,body, collectionOverride='') {
-  const result=await fetch(site+'/api/github-upload',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({action,anonymousAccount,settings:{
-      ...settings,...(collectionOverride?{basePath:collectionOverride}:{})},...body}),
-    signal:AbortSignal.timeout(110000),
-  });
-  const text=await result.text();
-  let data;try{data=JSON.parse(text)}catch{data={error:text.slice(0,300)}}
-  if(!result.ok || !data.ok) throw Error(action+' HTTP '+result.status+' '+JSON.stringify(data).slice(0,500));
-  return data;
+  const requestBody=JSON.stringify({action,anonymousAccount,settings:{
+    ...settings,...(collectionOverride?{basePath:collectionOverride}:{})},...body});
+  // GitHub's per-user API quota can temporarily block the storage backend.
+  // Honour the server-provided retryAfter once instead of failing a valid E2E.
+  for(let attempt=0;attempt<2;attempt++){
+    const response=await fetch(site+'/api/github-upload',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:requestBody,
+      signal:AbortSignal.timeout(110000),
+    });
+    const text=await response.text();
+    let data;try{data=JSON.parse(text)}catch{data={error:text.slice(0,300)}}
+    if(response.status === 429 && attempt === 0){
+      const retryAfter=Math.ceil(Number(data.retryAfter ?? response.headers.get('Retry-After') ?? 30));
+      if(Number.isFinite(retryAfter) && retryAfter>0 && retryAfter<=1800){
+        console.warn('Spine-Link storage API rate limited; retrying '+action+' after '+retryAfter+'s');
+        await delay(retryAfter * 1000);
+        continue;
+      }
+    }
+    if(!response.ok || !data.ok) throw Error(action+' HTTP '+response.status+' '+JSON.stringify(data).slice(0,500));
+    return data;
+  }
+  throw Error(action+' exhausted its single rate-limit retry');
 }
 
 async function stage(file) {
