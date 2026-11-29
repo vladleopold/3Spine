@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   frontend-smoke:
-    name: Frontend source integrity
+    name: Frontend source integrity and repository links
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -31,3 +31,11 @@ jobs:
           grep -q 'id="file"' index.html
           grep -q 'accept=".psd' index.html
           echo 'Frontend smoke checks passed.'
+      - name: Verify public runner is linked to the private core boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'https://github.com/vladleopold/3Spine-core' README.md
+          grep -Fq 'https://github.com/vladleopold/3Spine/actions/workflows/frontend-smoke.yml' README.md
+          grep -Fq 'https://github.com/vladleopold/3Spine/actions/workflows/spine-link-licensed-e2e.yml' README.md
+          echo 'PUBLIC_PRIVATE_REPOSITORY_LINKS_PASS'
