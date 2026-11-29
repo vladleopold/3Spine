@@ -31,11 +31,18 @@ jobs:
           grep -q 'id="file"' index.html
           grep -q 'accept=".psd' index.html
           echo 'Frontend smoke checks passed.'
-      - name: Verify public runner is linked to the private core boundary
+      - name: Verify public workflows and private core links
         shell: bash
         run: |
           set -euo pipefail
           grep -Fq 'https://github.com/vladleopold/3Spine-core' README.md
           grep -Fq 'https://github.com/vladleopold/3Spine/actions/workflows/frontend-smoke.yml' README.md
           grep -Fq 'https://github.com/vladleopold/3Spine/actions/workflows/spine-link-licensed-e2e.yml' README.md
-          echo 'PUBLIC_PRIVATE_REPOSITORY_LINKS_PASS'
+          grep -Fq 'https://github.com/vladleopold/3Spine/actions/workflows/diagnose-studio-plan.yml' README.md
+          grep -Fq "if: github.repository == 'vladleopold/3Spine'" .github/workflows/diagnose-studio-plan.yml
+          if grep -Eq 'secrets\\.|repository:[[:space:]]*vladleopold/3Spine-core|runs-on:[[:space:]]*\\[?self-hosted' \
+            .github/workflows/diagnose-studio-plan.yml .github/workflows/spine-link-licensed-e2e.yml; then
+            echo '::error::Public runner must not use private secrets, checkout the core, or request a private runner.'
+            exit 1
+          fi
+          echo 'PUBLIC_PRIVATE_REPOSITORY_LINKS_AND_SECRETLESS_RUNNERS_PASS'
