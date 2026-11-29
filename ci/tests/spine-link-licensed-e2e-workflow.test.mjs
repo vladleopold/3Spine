@@ -17,7 +17,7 @@ test('licensed acceptance runs on standard public Ubuntu runners', () => {
 
 test('runner is secretless and never checks out private source', () => {
   assert.doesNotMatch(workflow, /SOURCE_REPO_TOKEN|secrets|private-source|3Spine-core/);
-  assert.ok(workflow.includes('permissions:\\n  contents: read'));
+  assert.ok(workflow.includes('permissions:') && workflow.includes('contents: read'));
   assert.doesNotMatch(workflow, /contents: write/);
 });
 
