@@ -71,7 +71,7 @@ test('harness uses the real Spine-Link upload API and never calls staging-only p
   assert.ok(harness.includes("call('get-entry'"));
   assert.ok(harness.includes("call('delete-entry'"));
   assert.match(harness, /sourceKind:\s*'spine-project'/);
-  assert.match(harness, /conversionStatus:\s*'pending'/);
+  assert.match(harness, /entry\.conversionStatus = 'pending'/);
   assert.match(harness, /dataScience:\s*\{\s*enabled:\s*false\s*\}/);
   assert.doesNotMatch(harness, /stage-blob|background-finalize-fast/);
 });
