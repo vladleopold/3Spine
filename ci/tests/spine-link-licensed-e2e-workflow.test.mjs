@@ -61,3 +61,8 @@ test('harness retries transient backend GitHub API rate limits', () => {
   assert.ok(harness.includes('data.retryAfter'));
   assert.ok(harness.includes('await delay(retryAfter * 1000)'));
 });
+
+test('rate-limit retry fits inside the hosted job timeout', () => {
+  assert.ok(workflow.includes('timeout --signal=TERM --kill-after=30s 40m node ci/spine-link-full-cloud-e2e.mjs'));
+  assert.ok(workflow.includes('timeout-minutes: 45'));
+});
