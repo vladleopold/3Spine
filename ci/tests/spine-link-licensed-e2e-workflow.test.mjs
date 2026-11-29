@@ -57,9 +57,30 @@ test('harness proves licensed export, source-byte integrity, browser rendering a
 });
 
 test('harness retries transient backend GitHub API rate limits', () => {
-  assert.ok(harness.includes('response.status === 429'));
-  assert.ok(harness.includes('data.retryAfter'));
+  assert.match(harness, /response.status === 429 \\|\\| response.status === 503/);
+  assert.match(harness, /data.retryAfter \\?\\? response.headers.get\\('Retry-After'\\)/);
   assert.ok(harness.includes('await delay(retryAfter * 1000)'));
+});
+
+
+test('harness uses the real Spine-Link upload API and never calls staging-only pseudo actions', () => {
+  assert.match(harness, /action:\s*'put-file'/);
+  assert.match(harness, /action:\s*'multipart-upload-chunk'/);
+  assert.match(harness, /action:\s*'reassemble-file'/);
+  assert.match(harness, /action:\s*'update-index'/);
+  assert.match(harness, /action:\s*'get-entry'/);
+  assert.match(harness, /action:\s*'delete-entry'/);
+  assert.match(harness, /sourceKind:\s*'spine-project'/);
+  assert.match(harness, /conversionStatus:\s*'pending'/);
+  assert.match(harness, /dataScience:\s*\{\s*enabled:\s*false\s*\}/);
+  assert.doesNotMatch(harness, /stage-blob|background-finalize-fast/);
+});
+
+test('harness registers in a discovered sharded library collection', () => {
+  assert.match(harness, /library(?:_\\d+)?/);
+  assert.match(harness, /listLibraryCollections/);
+  assert.match(harness, /entry\.previewPath/);
+  assert.match(harness, /settings:\s*\{[^}]*basePath/);
 });
 
 test('rate-limit retry fits inside the hosted job timeout', () => {
