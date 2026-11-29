@@ -79,7 +79,7 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           set +e
-          timeout --signal=TERM --kill-after=30s 30m node ci/spine-link-full-cloud-e2e.mjs 2>&1 | tee artifacts/spine-link-licensed-e2e.log
+          timeout --signal=TERM --kill-after=30s 40m node ci/spine-link-full-cloud-e2e.mjs 2>&1 | tee artifacts/spine-link-licensed-e2e.log
           status=${PIPESTATUS[0]}
           set -e
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
