@@ -246,7 +246,7 @@ try {
   for (const original of originals) {
     const published = Buffer.from(await (await assertHttpAsset(original.name)).arrayBuffer());
     const expected = fs.readFileSync(original.src);
-    assert.equal(sha256(published), sha256(expected), 'original source bytes changed: ' + original.name);
+    assert.equal(sha256(published), sha256(expected), 'original source bytes changed in storage: ' + original.name);
   }
   console.log('PASS: original .spine project and source texture preserved byte-for-byte');
 
