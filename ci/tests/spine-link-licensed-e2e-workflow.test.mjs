@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
+
 const workflow = fs.readFileSync('.github/workflows/spine-link-licensed-e2e.yml', 'utf8');
 const harness = fs.readFileSync('ci/spine-link-full-cloud-e2e.mjs', 'utf8');
 const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'));
@@ -92,4 +93,45 @@ test('honours long GitHub Retry-After windows within a bounded E2E retry budget'
 test('rate-limit retry fits inside the hosted job timeout', () => {
   assert.ok(workflow.includes('timeout --signal=TERM --kill-after=30s 40m node ci/spine-link-full-cloud-e2e.mjs'));
   assert.ok(workflow.includes('timeout-minutes: 45'));
+});
+
+
+test('public repository links to the private core Actions catalogue without importing privileged workflows', () => {
+  const readme = fs.readFileSync('README.md', 'utf8');
+  const catalogue = fs.readFileSync('docs/CORE-ACTIONS.md', 'utf8');
+  assert.ok(readme.includes('docs/CORE-ACTIONS.md'));
+  assert.ok(readme.includes('https://github.com/vladleopold/3Spine-core/actions'));
+  assert.ok(catalogue.includes('https://github.com/vladleopold/3Spine-core/tree/main/.github/workflows'));
+  const expectedWorkflows = [
+    'archive-3spine-branches-and-audit.yml',
+    'check-site-migration-permissions.yml',
+    'configure-public-pages-mode.yml',
+    'consolidate-redundant-branches.yml',
+    'credential-readiness-preflight.yml',
+    'deploy-2spine-private-archive.yml',
+    'deploy-worker.yml',
+    'diagnose-studio-plan.yml',
+    'download-assets.yml',
+    'enable-public-source-pages.yml',
+    'migrate-3spine-public.yml',
+    'migrate-safe-spine-pages.yml',
+    'pages.yml',
+    'probe-capture.yml',
+    'probe-d4mmri-ai-preview.yml',
+    'probe-glm-canary-2spine.yml',
+    'probe-production-studio-plan-2spine.yml',
+    'probe-production-studio-source-matrix.yml',
+    'prune-actions-artifacts.yml',
+    'publish-isolated-web-source.yml',
+    'recover-yanshi-spine-export.yml',
+    'repair-mvgu41je.yml',
+    'repoint-private-2spine-ci.yml',
+    'restore-personal-pages.yml',
+    'restore-private-3spine.yml',
+    'selected-native-frame-sha256.yml',
+    'sync-public-pages.yml'
+  ];
+  for (const filename of expectedWorkflows) assert.ok(catalogue.includes(filename), `Missing core workflow: ${filename}`);
+  assert.match(catalogue, /27 root-level GitHub workflow files/);
+  assert.match(catalogue, /not copied as executable workflows/i);
 });
