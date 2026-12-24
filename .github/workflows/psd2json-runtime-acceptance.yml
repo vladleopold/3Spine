@@ -117,16 +117,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          SOURCE_GUARD=()
+          SOURCE_GUARD_ARGS=()
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            SOURCE_GUARD+=(--expected-source-file total.psd --expected-canvas 1050x677)
+            SOURCE_GUARD_ARGS+=(--expected-source-file total.psd --expected-canvas 1050x677)
           fi
-          python3 ci/psd2json-to-spine.py \\
-            --input "$RUNNER_TEMP/psd2json-input.zip" \\
-            --output "$RUNNER_TEMP/generated-spine.zip" \\
-            --extract-dir "$RUNNER_TEMP/spine-package" \\
-            "${SOURCE_GUARD[@]}" \\
-            | tee artifacts/conversion-report.json
+          python3 ci/psd2json-to-spine.py --input "$RUNNER_TEMP/psd2json-input.zip" --output "$RUNNER_TEMP/generated-spine.zip" --extract-dir "$RUNNER_TEMP/spine-package" "${SOURCE_GUARD_ARGS[@]}" | tee artifacts/conversion-report.json
           echo "SPINE_ZIP_DIR=$RUNNER_TEMP/spine-package" >> "$GITHUB_ENV"
 
       - name: Import converted ZIP and evaluate animation poses in Spine Runtime
