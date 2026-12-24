@@ -22,7 +22,7 @@ test('PSD2JSON acceptance downloads a public archive and runs the converter on U
   assert.match(workflow, /name: Import converted ZIP and evaluate animation poses in Spine Runtime\n        if: github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/);
   assert.match(workflow, /name: Download public PSD2JSON archive\n        if: github\.event_name == 'workflow_dispatch' && inputs\.sample_fixture != true/);
   assert.doesNotMatch(workflow, /name: Prepare committed PSD2JSON sample fixture/);
-  assert.match(workflow, /contents: read/);
+  assert.match(workflow, /contents: write/);
   assert.doesNotMatch(workflow, /runs-on: self-hosted|3Spine-core|SOURCE_REPO_TOKEN/);
 });
 
