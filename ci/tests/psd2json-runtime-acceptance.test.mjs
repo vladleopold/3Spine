@@ -8,6 +8,10 @@ const converter = fs.readFileSync('ci/psd2json-to-spine.py', 'utf8');
 test('PSD2JSON acceptance downloads a public archive and runs the converter on Ubuntu', () => {
   assert.match(workflow, /runs-on: ubuntu-24\.04/);
   assert.match(workflow, /psd2json_url:/);
+  assert.match(workflow, /--proto-redir =https/);
+  assert.match(workflow, /--max-redirs 5/);
+  assert.match(workflow, /url_effective/);
+  assert.match(workflow, /Final redirected URL must remain on an approved GitHub host/);
   assert.match(workflow, /raw\.githubusercontent\.com/);
   assert.match(workflow, /release-assets\.githubusercontent\.com/);
   assert.match(workflow, /github\.com.*raw\.githubusercontent\.com.*objects\.githubusercontent\.com.*release-assets\.githubusercontent\.com.*githubusercontent\.com/s);
