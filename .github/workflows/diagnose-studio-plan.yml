@@ -48,7 +48,7 @@ jobs:
             image: img,
             layers,
             description: 'Two-layer 2D bounce together, short hold and settle, preserve both layers',
-            instructions: 'Preserve both source layers, setup and draw order.'
+            instructions: 'Preserve both source layers, setup and draw order. Do not create animation tracks with property opacity; the PNG pixels already contain flattened layer alpha. Animate only x, y, rotation, scaleX and scaleY. Any opacity values must remain in the 0..1 range; never emit 0..255 opacity keys.'
           };
           const headers = {origin: 'https://spineanimator.github.io', 'content-type': 'application/json'};
           const planner = 'https://spine-plan-api.spine-animator-f8692224.workers.dev';
