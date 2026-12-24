@@ -6,6 +6,7 @@ on:
       - '.github/workflows/psd2json-runtime-acceptance.yml'
       - 'ci/psd2json-to-spine.py'
       - 'ci/tests/psd2json-runtime-acceptance.test.mjs'
+      - 'fixtures/psd2json-sample-package.zip.b64'
   workflow_dispatch:
     inputs:
       psd2json_url:
@@ -66,12 +67,20 @@ jobs:
             --output "$RUNNER_TEMP/psd2json-input.zip"
           test -s "$RUNNER_TEMP/psd2json-input.zip"
 
+      - name: Prepare committed PSD2JSON sample fixture
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          base64 --decode fixtures/psd2json-sample-package.zip.b64 > "$RUNNER_TEMP/psd2json-input.zip"
+          unzip -t "$RUNNER_TEMP/psd2json-input.zip"
+          test -s "$RUNNER_TEMP/psd2json-input.zip"
+
       - name: Install pinned PNG composition dependency
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
         run: python3 -m pip install --disable-pip-version-check Pillow==11.1.0
 
       - name: Convert PSD2JSON with live public Planner and Generator
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
@@ -84,11 +93,11 @@ jobs:
           echo "SPINE_ZIP_DIR=$RUNNER_TEMP/spine-package" >> "$GITHUB_ENV"
 
       - name: Import converted ZIP and evaluate animation poses in Spine Runtime
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
         run: node ci/spine-runtime-zip-check.mjs
 
       - name: Upload conversion and Runtime reports
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request')
         uses: actions/upload-artifact@v4
         with:
           name: psd2json-spine-runtime-${{ github.run_id }}
