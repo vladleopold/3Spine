@@ -38,7 +38,7 @@ test('PSD2JSON converter validates layers and calls the live Planner and Generat
   assert.match(converter, /status == "complete"/);
   assert.match(converter, /status == "failed"/);
   assert.match(converter, /Do not create any animation tracks with property opacity/i);
-  assert.match(converter, /use x, y, rotation, scaleX, and scaleY tracks instead/i);
+  assert.match(converter, /animate visible non-background layers using x, y, rotation, scaleX, and scaleY/i);
   assert.match(converter, /time\.monotonic\(\) \+ 590/);
   assert.doesNotMatch(converter, /spine-studio\.spine-animator-f8692224\.workers\.dev\/api\/plan/);
   assert.match(converter, /spine-generator\.spine-animator-f8692224\.workers\.dev\/api\/build/);
