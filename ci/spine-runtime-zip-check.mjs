@@ -25,14 +25,15 @@ function readRequired(name) {
 function poseSignature(skeleton) {
   return JSON.stringify({
     bones: skeleton.bones.map(bone => [
-      bone.worldX, bone.worldY, bone.a, bone.b, bone.c, bone.d,
+      bone.appliedPose.worldX, bone.appliedPose.worldY,
+      bone.appliedPose.a, bone.appliedPose.b, bone.appliedPose.c, bone.appliedPose.d,
     ]),
     slots: skeleton.slots.map(slot => [
       slot.data.name,
-      slot.getAttachment()?.name || null,
-      slot.color.r, slot.color.g, slot.color.b, slot.color.a,
+      slot.pose.attachment?.name || null,
+      slot.pose.color.r, slot.pose.color.g, slot.pose.color.b, slot.pose.color.a,
     ]),
-    drawOrder: skeleton.drawOrder.map(slot => slot.data.name),
+    drawOrder: skeleton.drawOrder.appliedPose.map(slot => slot.data.name),
   });
 }
 
