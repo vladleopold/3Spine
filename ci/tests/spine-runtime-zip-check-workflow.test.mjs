@@ -37,3 +37,10 @@ test('Studio planner ZIP is safely extracted and validated by Spine Runtime', ()
   assert.ok(diagnostic.includes('zf.extractall(destination)'));
   assert.ok(diagnostic.includes('node ci/spine-runtime-zip-check.mjs'));
 });
+
+test('installed official Spine Runtime exposes the import and animation APIs', async () => {
+  const runtime = await import('@esotericsoftware/spine-core');
+  for (const name of ['TextureAtlas', 'AtlasAttachmentLoader', 'SkeletonJson', 'Skeleton', 'AnimationState', 'AnimationStateData']) {
+    assert.equal(typeof runtime[name], 'function', 'missing Spine Runtime API: ' + name);
+  }
+});
