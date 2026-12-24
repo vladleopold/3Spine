@@ -17,7 +17,8 @@ from urllib.parse import unquote, urlparse
 
 from PIL import Image
 
-PLAN_URL = "https://spine-studio.spine-animator-f8692224.workers.dev/api/plan"
+PLAN_URL = "https://spine-plan-api.spine-animator-f8692224.workers.dev/api/plan-async"
+PLAN_STATUS_URL = "https://spine-plan-api.spine-animator-f8692224.workers.dev/api/plan-status"
 BUILD_URL = "https://spine-generator.spine-animator-f8692224.workers.dev/api/build"
 MAX_ARCHIVE = 200 * 1024 * 1024
 MAX_PIXELS = 25_000_000
@@ -101,15 +102,56 @@ def post_with_retry(url: str, payload: dict, timeout: int) -> tuple[bytes, str]:
     raise RuntimeError("Service request exhausted retries") from last_error
 
 
-def request_json(url: str, payload: dict) -> dict:
-    raw, content_type = post_with_retry(url, payload, timeout=45)
+def decode_json(raw: bytes, content_type: str, service: str) -> dict:
     try:
         result = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise ValueError("Planner returned invalid JSON (content-type: " + content_type + ")") from error
+        raise ValueError(service + " returned invalid JSON (content-type: " + content_type + ")") from error
     if not isinstance(result, dict):
-        raise ValueError("Service returned a non-object JSON response")
+        raise ValueError(service + " returned a non-object JSON response")
     return result
+
+
+def request_plan(payload: dict) -> dict:
+    raw, content_type = post_with_retry(PLAN_URL, payload, timeout=45)
+    queued = decode_json(raw, content_type, "Planner")
+    job_id = queued.get("jobId")
+    if not isinstance(job_id, str) or len(job_id) != 36:
+        raise ValueError("Async Planner did not return a valid jobId")
+    deadline = time.monotonic() + 590
+    retryable = {429, 500, 502, 503, 504}
+    while time.monotonic() < deadline:
+        request = urllib.request.Request(
+            PLAN_STATUS_URL + "?id=" + job_id,
+            headers={"Origin": HEADERS["Origin"], "User-Agent": HEADERS["User-Agent"]},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                state = decode_json(response.read(), response.headers.get("Content-Type", "").lower(), "Planner status")
+        except urllib.error.HTTPError as error:
+            if error.code not in retryable:
+                raise
+            print(f"Planner status HTTP {error.code}; retrying in 5s", file=sys.stderr)
+            time.sleep(5)
+            continue
+        except (urllib.error.URLError, TimeoutError) as error:
+            print(f"Planner status network error; retrying in 5s: {error}", file=sys.stderr)
+            time.sleep(5)
+            continue
+        status = state.get("status")
+        if status == "complete":
+            plan = state.get("plan")
+            if not isinstance(plan, dict):
+                raise ValueError("Async Planner completed without a plan object")
+            return plan
+        if status == "failed":
+            detail = (state.get("error") or {}).get("message") or "unknown workflow error"
+            raise ValueError("Async Planner failed: " + str(detail))
+        if status not in ("queued", "running"):
+            raise ValueError("Async Planner returned an unknown job status: " + str(status))
+        time.sleep(5)
+    raise TimeoutError("Async Planner did not complete within 590 seconds")
 
 
 def request_zip(payload: dict) -> bytes:
@@ -217,7 +259,7 @@ def main() -> int:
         "description": "Animate this layered PSD composition while preserving every source layer, its initial pose, positions and draw order.",
         "instructions": "Preserve all source layers, canvas dimensions, layer bounds and draw order. Do not flatten the scene.",
     }
-    plan = request_json(PLAN_URL, body)
+    plan = request_plan(body)
     scene = plan.get("scene") or {}
     validation = plan.get("validation") or {}
     if (len(scene.get("nodes") or []) < len(layers)
