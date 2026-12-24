@@ -51,3 +51,12 @@ test('rejects inventory and source map drift', () => {
   f.sourceMap.sourceLayers[0] = {...f.sourceMap.sourceLayers[0], sourceName:'Renamed'};
   assert.throws(() => validateSourceLayerMapping({...f, fileExists: name => f.files.has(name)}), /inventory and source-layer-map differ/);
 });
+
+test('Studio canary retries transient Planner and Generator failures', async () => {
+  const fs = await import('node:fs');
+  const workflow = fs.readFileSync('.github/workflows/diagnose-studio-plan.yml', 'utf8');
+  assert.match(workflow, /for \(let attempt = 0; attempt < 4; attempt\+\+\)/);
+  assert.match(workflow, /status === 429 \|\| \(status >= 500 && status <= 599\)/);
+  assert.match(workflow, /AbortSignal\.timeout\(25000\)/);
+  assert.match(workflow, /await new Promise\(resolve => setTimeout\(resolve, delay\)\)/);
+});
