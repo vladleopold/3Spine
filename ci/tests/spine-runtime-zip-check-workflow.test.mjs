@@ -14,7 +14,7 @@ test('Spine Runtime ZIP acceptance uses public Ubuntu and manual ZIP URL input',
 });
 
 test('workflow pins the official Spine 4.3 runtime and runs the ZIP importer', () => {
-  assert.ok(workflow.includes('@esotericsoftware/spine-core@4.3.13'));
+  assert.ok(workflow.includes('@esotericsoftware/spine-core@4.3.16'));
   assert.ok(workflow.includes('node ci/spine-runtime-zip-check.mjs'));
   assert.ok(workflow.includes('actions/upload-artifact@v4'));
 });
@@ -32,7 +32,7 @@ const diagnostic = fs.readFileSync('.github/workflows/diagnose-studio-plan.yml',
 
 test('Studio planner ZIP is safely extracted and validated by Spine Runtime', () => {
   assert.ok(diagnostic.includes('actions/checkout@v4'));
-  assert.ok(diagnostic.includes('@esotericsoftware/spine-core@4.3.13'));
+  assert.ok(diagnostic.includes('@esotericsoftware/spine-core@4.3.16'));
   assert.ok(diagnostic.includes("destination = '/tmp/qa-spine-package'"));
   assert.ok(diagnostic.includes('zf.extractall(destination)'));
   assert.ok(diagnostic.includes('node ci/spine-runtime-zip-check.mjs'));
