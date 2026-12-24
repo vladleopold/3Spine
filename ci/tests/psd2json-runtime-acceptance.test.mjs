@@ -50,3 +50,10 @@ test('PSD2JSON converter validates layers and calls the live Planner and Generat
   assert.match(workflow, /SPINE_ZIP_DIR/);
   assert.match(workflow, /generated-spine\.zip/);
 });
+
+test('Spine Runtime samples intermediate animation poses instead of only the returned-to-rest endpoint', () => {
+  const runtimeChecker = fs.readFileSync('ci/spine-runtime-zip-check.mjs', 'utf8');
+  assert.match(runtimeChecker, /\[0\.25,\s*0\.5,\s*0\.75,\s*0\.9\]/);
+  assert.match(runtimeChecker, /evaluatePose\(R, data, animation\.name, duration \* fraction\)/);
+  assert.match(runtimeChecker, /sampledPoses\.some\(pose => pose !== start\)/);
+});
