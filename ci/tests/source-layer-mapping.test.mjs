@@ -9,7 +9,7 @@ function fixture() {
   ];
   return {
     inventory: {schemaVersion:1,layerCount:2,exportedLayerCount:1,excludedLayerCount:1,layers},
-    sourceMap: {version:1,sourceLayers:[{...layers[0],bounds:{x:0,y:0,width:4,height:4}}]},
+    sourceMap: {version:1,sourceLayers:[{...layers[0],opacity:1,bounds:{x:0,y:0,width:4,height:4}}]},
     skeleton: {skins:[{name:'default',attachments:{slot0:{slot0:{type:'region',path:'source-layer-0'}}}}]},
     atlasText: 'images/source-layer-0.png\nsize: 4, 4\nformat: RGBA8888\nfilter: Linear, Linear\nrepeat: none\npma: false\nsource-layer-0\n  bounds: 0, 0, 4, 4\n',
     files: new Set(['images/source-layer-0.png']),
@@ -49,6 +49,27 @@ test('rejects excluded layers that leak into generated Spine attachments', () =>
 test('rejects inventory and source map drift', () => {
   const f = fixture();
   f.sourceMap.sourceLayers[0] = {...f.sourceMap.sourceLayers[0], sourceName:'Renamed'};
+  assert.throws(() => validateSourceLayerMapping({...f, fileExists: name => f.files.has(name)}), /inventory and source-layer-map differ/);
+});
+
+
+test('accepts flattened PNG opacity and equivalent normalized bounds without losing raw inventory values', () => {
+  const f = fixture();
+  assert.equal(f.inventory.layers[0].opacity, 255);
+  assert.equal(f.sourceMap.sourceLayers[0].opacity, 1);
+  const result = validateSourceLayerMapping({...f, fileExists: name => f.files.has(name)});
+  assert.equal(result.mappedAttachmentCount, 1);
+});
+
+test('rejects source-map bounds that do not match the source inventory', () => {
+  const f = fixture();
+  f.sourceMap.sourceLayers[0].bounds = {x:0,y:0,width:3,height:4};
+  assert.throws(() => validateSourceLayerMapping({...f, fileExists: name => f.files.has(name)}), /inventory and source-layer-map differ/);
+});
+
+test('rejects non-neutral source-map opacity when source alpha is already flattened', () => {
+  const f = fixture();
+  f.sourceMap.sourceLayers[0].opacity = 255;
   assert.throws(() => validateSourceLayerMapping({...f, fileExists: name => f.files.has(name)}), /inventory and source-layer-map differ/);
 });
 
