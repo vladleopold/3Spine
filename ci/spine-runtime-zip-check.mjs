@@ -70,6 +70,7 @@ async function main() {
     texturePages.push({ name: page.name, bytes: bytes.length });
   }
 
+  assert.equal(skeleton.skeleton?.spine, '4.3.26', 'generated skeleton must target Spine 4.3.26');
   const data = new R.SkeletonJson(new R.AtlasAttachmentLoader(atlas)).readSkeletonData(skeleton);
   const animationNames = data.animations.map(animation => animation.name);
   assert.ok(animationNames.length > 0, 'skeleton has no animations');
