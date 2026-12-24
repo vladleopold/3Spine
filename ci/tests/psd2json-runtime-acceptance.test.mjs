@@ -21,7 +21,13 @@ test('PSD2JSON acceptance downloads a public archive and runs the converter on U
 test('PSD2JSON converter validates layers and calls the live Planner and Generator', () => {
   assert.match(converter, /psd2json_names/);
   assert.match(converter, /layers_manifest\.json/);
-  assert.match(converter, /spine-studio\.spine-animator-f8692224\.workers\.dev\/api\/plan/);
+  assert.match(converter, /spine-plan-api\.spine-animator-f8692224\.workers\.dev\/api\/plan-async/);
+  assert.match(converter, /spine-plan-api\.spine-animator-f8692224\.workers\.dev\/api\/plan-status/);
+  assert.match(converter, /def request_plan\(/);
+  assert.match(converter, /status == 'complete'/);
+  assert.match(converter, /status == 'failed'/);
+  assert.match(converter, /time\.monotonic\(\) \+ 590/);
+  assert.doesNotMatch(converter, /spine-studio\.spine-animator-f8692224\.workers\.dev\/api\/plan/);
   assert.match(converter, /spine-generator\.spine-animator-f8692224\.workers\.dev\/api\/build/);
   assert.match(converter, /timeout=45/);
   assert.match(converter, /timeout=60/);
