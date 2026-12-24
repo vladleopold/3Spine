@@ -44,3 +44,11 @@ The secretless E2E workflow validates the **currently deployed Spine-Link servic
 **Not included:** the proprietary 3Spine engine, backend, licensed Spine Editor, source assets, private development repository history, or CI credentials. Those remain private in [vladleopold/3Spine-core](https://github.com/vladleopold/3Spine-core).
 
 Browser requests are handled by separately hosted services. Publishing the interface and the acceptance harness does not publish the engine or make the complete processing pipeline publicly auditable.
+
+## Spine Runtime ZIP acceptance
+
+- [Spine Runtime ZIP acceptance](.github/workflows/spine-runtime-zip-check.yml) runs on public `ubuntu-24.04` and imports a generated ZIP with the pinned official `@esotericsoftware/spine-core@4.3.13` runtime.
+- Manually dispatch it with a **public HTTPS GitHub artifact or release URL**. The ZIP must contain `skeleton.json`, `skeleton.atlas`, and the atlas-referenced PNG pages at the paths named by the atlas.
+- The job rejects unsafe ZIP paths and symlinks, validates skeleton/atlas loading, and requires at least one animation to change the evaluated pose. It uploads `runtime-report.json`.
+- The Studio planner diagnostic also feeds its generated ZIP through the same runtime checker on Ubuntu.
+- This is runtime parsing and pose validation, not a Spine Editor GUI render. Private artifacts are not fetched and no cross-repository token is required.
