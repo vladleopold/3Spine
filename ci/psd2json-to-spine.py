@@ -180,37 +180,42 @@ def png_data_uri(data: bytes) -> str:
 
 def build_source_layer_inventory(items: list, parents: list[str] | None = None) -> list[dict]:
     """Retain every raster leaf, including empty layers, with stable positional IDs."""
-    parents = parents or []
-    if not isinstance(items, list):
-        raise ValueError("PSD2JSON group layers must be an array")
     inventory = []
-    for layer in items:
-        if not isinstance(layer, dict):
-            raise ValueError("PSD2JSON contains invalid layer metadata")
-        label = str(layer.get("name") or "unnamed")
-        if layer.get("set") is True:
-            inventory.extend(build_source_layer_inventory(layer.get("layers"), parents + [label]))
-            continue
-        index = len(inventory)
-        empty = layer.get("empty") is True
-        inventory.append({
-            "id": f"source-layer-{index}",
-            "sourceName": label,
-            "sourceIndex": index,
-            "sourceRecordId": layer.get("id") or layer.get("recordId"),
-            "kind": "raster",
-            "visible": bool(layer.get("visible", True)),
-            "opacity": layer.get("opacity", 255),
-            "depth": layer.get("depth", 0),
-            "groupPath": parents,
-            "bounds": layer.get("bounds"),
-            "selected": bool(layer.get("selected", False)),
-            "exported": not empty,
-            "exportId": None if empty else f"source-layer-{index}",
-            "excludedReason": "empty-layer" if empty else None,
-        })
-    return inventory
+    next_index = 0
 
+    def visit(nodes: list, group_path: list[str]) -> None:
+        nonlocal next_index
+        if not isinstance(nodes, list):
+            raise ValueError("PSD2JSON group layers must be an array")
+        for layer in nodes:
+            if not isinstance(layer, dict):
+                raise ValueError("PSD2JSON contains invalid layer metadata")
+            label = str(layer.get("name") or "unnamed")
+            if layer.get("set") is True:
+                visit(layer.get("layers"), group_path + [label])
+                continue
+            index = next_index
+            next_index += 1
+            empty = layer.get("empty") is True
+            inventory.append({
+                "id": f"source-layer-{index}",
+                "sourceName": label,
+                "sourceIndex": index,
+                "sourceRecordId": layer.get("id") or layer.get("recordId"),
+                "kind": "raster",
+                "visible": bool(layer.get("visible", True)),
+                "opacity": layer.get("opacity", 255),
+                "depth": layer.get("depth", 0),
+                "groupPath": group_path,
+                "bounds": layer.get("bounds"),
+                "selected": bool(layer.get("selected", False)),
+                "exported": not empty,
+                "exportId": None if empty else f"source-layer-{index}",
+                "excludedReason": "empty-layer" if empty else None,
+            })
+
+    visit(items, parents or [])
+    return inventory
 
 def main() -> int:
     parser = argparse.ArgumentParser()
