@@ -83,9 +83,13 @@ test('Planner prompt explicitly requires a playable animation clip with transfor
 });
 
 
-test('manual production dispatch is pinned to the approved total.psd source and canvas', () => {
-  assert.match(workflow, /--expected-source-file total\.psd/);
-  assert.match(workflow, /--expected-canvas 1050x677/);
+test('sample PSD fixture can be selected for manual acceptance without original-source guards', () => {
+  assert.match(workflow, /sample_fixture:/);
+  assert.match(workflow, /Prepare committed sample PSD2JSON fixture/);
+  assert.match(workflow, /fixtures\\/psd2json-sample-package\\.zip\\.b64/);
+  assert.match(workflow, /base64 --decode/);
+  assert.doesNotMatch(workflow, /--expected-source-file total\\.psd/);
+  assert.doesNotMatch(workflow, /--expected-canvas 1050x677/);
   assert.match(converter, /--expected-source-file/);
   assert.match(converter, /--expected-canvas/);
   assert.match(converter, /Source PSD filename mismatch/);
