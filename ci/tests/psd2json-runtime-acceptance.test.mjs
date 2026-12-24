@@ -8,6 +8,9 @@ const converter = fs.readFileSync('ci/psd2json-to-spine.py', 'utf8');
 test('PSD2JSON acceptance downloads a public archive and runs the converter on Ubuntu', () => {
   assert.match(workflow, /runs-on: ubuntu-24\.04/);
   assert.match(workflow, /psd2json_url:/);
+  assert.match(workflow, /raw\.githubusercontent\.com/);
+  assert.match(workflow, /release-assets\.githubusercontent\.com/);
+  assert.match(workflow, /github\.com.*raw\.githubusercontent\.com.*objects\.githubusercontent\.com.*release-assets\.githubusercontent\.com.*githubusercontent\.com/s);
   assert.match(workflow, /Prepare committed PSD2JSON sample fixture/);
   assert.match(workflow, /github.event_name == 'pull_request'/);
   assert.match(workflow, /github.event_name == 'push'/);
