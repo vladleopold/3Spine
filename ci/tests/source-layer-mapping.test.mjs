@@ -4,12 +4,12 @@ import { validateSourceLayerMapping } from '../source-layer-mapping.mjs';
 
 function fixture() {
   const layers = [
-    {id:'source-layer-0',sourceName:'Background',sourceIndex:0,exported:true,exportId:'source-layer-0',excludedReason:null},
-    {id:'source-layer-1',sourceName:'Empty',sourceIndex:1,exported:false,exportId:null,excludedReason:'empty-layer'},
+    {id:'source-layer-0',sourceName:'Background',sourceIndex:0,sourceRecordId:null,kind:'raster',visible:true,opacity:255,depth:0,groupPath:[],selected:false,exported:true,exportId:'source-layer-0',excludedReason:null,bounds:[0,0,4,4]},
+    {id:'source-layer-1',sourceName:'Empty',sourceIndex:1,sourceRecordId:null,kind:'raster',visible:true,opacity:255,depth:1,groupPath:[],selected:false,exported:false,exportId:null,excludedReason:'empty-layer',bounds:null},
   ];
   return {
     inventory: {schemaVersion:1,layerCount:2,exportedLayerCount:1,excludedLayerCount:1,layers},
-    sourceMap: {version:1,sourceLayers:layers},
+    sourceMap: {version:1,sourceLayers:[{...layers[0],bounds:{x:0,y:0,width:4,height:4}}]},
     skeleton: {skins:[{name:'default',attachments:{slot0:{slot0:{type:'region',path:'source-layer-0'}}}}]},
     atlasText: 'images/source-layer-0.png\nsize: 4, 4\nformat: RGBA8888\nfilter: Linear, Linear\nrepeat: none\npma: false\nsource-layer-0\n  bounds: 0, 0, 4, 4\n',
     files: new Set(['images/source-layer-0.png']),
