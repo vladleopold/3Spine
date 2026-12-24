@@ -1,6 +1,14 @@
 name: PSD2JSON to Spine Runtime acceptance (Ubuntu)
 
 on:
+  push:
+    branches:
+      - 'feat/psd2json-to-spine-runtime-20261224'
+    paths:
+      - '.github/workflows/psd2json-runtime-acceptance.yml'
+      - 'ci/psd2json-to-spine.py'
+      - 'ci/tests/psd2json-runtime-acceptance.test.mjs'
+      - 'fixtures/psd2json-sample-package.zip.b64'
   pull_request:
     paths:
       - '.github/workflows/psd2json-runtime-acceptance.yml'
@@ -68,7 +76,7 @@ jobs:
           test -s "$RUNNER_TEMP/psd2json-input.zip"
 
       - name: Prepare committed PSD2JSON sample fixture
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         run: |
           set -euo pipefail
           base64 --decode fixtures/psd2json-sample-package.zip.b64 > "$RUNNER_TEMP/psd2json-input.zip"
@@ -76,7 +84,7 @@ jobs:
           test -s "$RUNNER_TEMP/psd2json-input.zip"
 
       - name: Install pinned PNG composition dependency
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push'
         run: python3 -m pip install --disable-pip-version-check Pillow==11.1.0
 
       - name: Convert PSD2JSON with live public Planner and Generator
@@ -97,7 +105,7 @@ jobs:
         run: node ci/spine-runtime-zip-check.mjs
 
       - name: Upload conversion and Runtime reports
-        if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request')
+        if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push')
         uses: actions/upload-artifact@v4
         with:
           name: psd2json-spine-runtime-${{ github.run_id }}
