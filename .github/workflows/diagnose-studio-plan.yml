@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/diagnose-studio-plan.yml'
       - 'ci/spine-runtime-zip-check.mjs'
+      - 'ci/source-layer-mapping.mjs'
+      - 'ci/tests/source-layer-mapping.test.mjs'
   push:
     branches: [main]
     paths: ['.github/workflows/diagnose-studio-plan.yml']
@@ -32,6 +34,8 @@ jobs:
           node-version: '22'
       - name: Install pinned Spine 4.3 runtime
         run: npm install --no-save --no-package-lock --ignore-scripts @esotericsoftware/spine-core@4.3.16
+      - name: Test source-layer asset mapping contract
+        run: node --test ci/tests/source-layer-mapping.test.mjs
       - name: Verify production three times with synthetic source-preserving scenes and ZIPs
         shell: bash
         run: |
@@ -129,7 +133,7 @@ jobs:
                       'sourceRecordId': None, 'kind': 'raster', 'visible': True,
                       'opacity': 255, 'depth': index, 'groupPath': [],
                       'bounds': {'x': 0, 'y': 0, 'width': 1, 'height': 1},
-                      'selected': False, 'exported': True, 'exportId': source_id,
+                      'selected': False, 'exported': True, 'exportId': name,
                       'excludedReason': None,
                   })
               inventory = {
@@ -138,12 +142,17 @@ jobs:
                   'exportedLayerCount': len(inventory_layers), 'excludedLayerCount': 0,
                   'layers': inventory_layers,
               }
+              source_map = {
+                  'version': 1, 'sourceFileName': 'studio-planner-canary',
+                  'sourceLayers': inventory_layers,
+              }
               fd, enriched = tempfile.mkstemp(suffix='.zip')
               os.close(fd)
               with zipfile.ZipFile(enriched, 'w', compression=zipfile.ZIP_DEFLATED) as output:
                   for info in zf.infolist():
                       output.writestr(info, zf.read(info.filename))
                   output.writestr('source-layer-inventory.json', json.dumps(inventory))
+                  output.writestr('source-layer-map.json', json.dumps(source_map))
           os.replace(enriched, archive)
           with zipfile.ZipFile(archive) as zf:
               zf.extractall(destination)
