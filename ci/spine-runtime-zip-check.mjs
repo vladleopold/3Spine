@@ -129,7 +129,13 @@ async function main() {
     animations: animationNames,
     movingAnimations,
     atlasPages: texturePages,
-    sourceLayerInventory: {\n      layerCount: sourceInventory.layerCount,\n      exportedLayerCount,\n      excludedLayerCount,\n      sourceFileName: sourceInventory.sourceFileName || null,\n    },\n    manifestRenderEvidence: manifest?.renderEvidence?.status || null,
+    sourceLayerInventory: {
+      layerCount: sourceInventory.layerCount,
+      exportedLayerCount,
+      excludedLayerCount,
+      sourceFileName: sourceInventory.sourceFileName || null,
+    },
+    manifestRenderEvidence: manifest?.renderEvidence?.status || null,
     note: 'Spine Runtime parse and pose validation only; this is not Spine Editor GUI rendering.',
   };
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
