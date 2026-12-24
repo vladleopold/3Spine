@@ -56,6 +56,7 @@ jobs:
         run: |
           node --check ci/spine-runtime-zip-check.mjs
           node --test ci/tests/*.test.mjs
+          python3 -m unittest discover -s ci/tests -p 'test_*.py'
 
       - name: Download public PSD2JSON archive
         if: github.event_name == 'workflow_dispatch'
