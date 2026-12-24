@@ -105,7 +105,7 @@ jobs:
       - name: Safely extract planner ZIP for runtime import
         run: |
           python3 - <<'PY'
-          import os, stat, zipfile
+          import json, os, stat, tempfile, zipfile
           from pathlib import PurePosixPath
           archive = '/tmp/qa-spine.zip'
           destination = '/tmp/qa-spine-package'
@@ -121,6 +121,31 @@ jobs:
                       raise SystemExit('Unsafe ZIP member path: ' + name)
                   if stat.S_ISLNK(mode):
                       raise SystemExit('Symbolic links are not accepted: ' + name)
+              inventory_layers = []
+              for index, name in enumerate(('body', 'highlight')):
+                  source_id = f'source-layer-{index}'
+                  inventory_layers.append({
+                      'id': source_id, 'sourceName': name, 'sourceIndex': index,
+                      'sourceRecordId': None, 'kind': 'raster', 'visible': True,
+                      'opacity': 255, 'depth': index, 'groupPath': [],
+                      'bounds': {'x': 0, 'y': 0, 'width': 1, 'height': 1},
+                      'selected': False, 'exported': True, 'exportId': source_id,
+                      'excludedReason': None,
+                  })
+              inventory = {
+                  'schemaVersion': 1, 'sourceFileName': 'studio-planner-canary',
+                  'layerCount': len(inventory_layers),
+                  'exportedLayerCount': len(inventory_layers), 'excludedLayerCount': 0,
+                  'layers': inventory_layers,
+              }
+              fd, enriched = tempfile.mkstemp(suffix='.zip')
+              os.close(fd)
+              with zipfile.ZipFile(enriched, 'w', compression=zipfile.ZIP_DEFLATED) as output:
+                  for info in zf.infolist():
+                      output.writestr(info, zf.read(info.filename))
+                  output.writestr('source-layer-inventory.json', json.dumps(inventory))
+          os.replace(enriched, archive)
+          with zipfile.ZipFile(archive) as zf:
               zf.extractall(destination)
           PY
       - name: Import generated planner ZIP into Spine Runtime
