@@ -84,7 +84,7 @@ jobs:
           test -s "$RUNNER_TEMP/psd2json-input.zip"
 
       - name: Install pinned PNG composition dependency
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'push'
         run: python3 -m pip install --disable-pip-version-check Pillow==11.1.0
 
       - name: Convert PSD2JSON with live public Planner and Generator
