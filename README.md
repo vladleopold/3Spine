@@ -47,7 +47,7 @@ Browser requests are handled by separately hosted services. Publishing the inter
 
 ## Spine Runtime ZIP acceptance
 
-- [Spine Runtime ZIP acceptance](.github/workflows/spine-runtime-zip-check.yml) runs on public `ubuntu-24.04` and imports a generated ZIP with the pinned official `@esotericsoftware/spine-core@4.3.13` runtime.
+- [Spine Runtime ZIP acceptance](.github/workflows/spine-runtime-zip-check.yml) runs on public `ubuntu-24.04` and imports a generated ZIP with the pinned official `@esotericsoftware/spine-core@4.3.16` runtime.
 - Manually dispatch it with a **public HTTPS GitHub artifact or release URL**. The ZIP must contain `skeleton.json`, `skeleton.atlas`, and the atlas-referenced PNG pages at the paths named by the atlas.
 - The job rejects unsafe ZIP paths and symlinks, validates skeleton/atlas loading, and requires at least one animation to change the evaluated pose. It uploads `runtime-report.json`.
 - The Studio planner diagnostic also feeds its generated ZIP through the same runtime checker on Ubuntu.
