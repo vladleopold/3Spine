@@ -135,3 +135,10 @@ test('public Run #138 fixture publishes a pinned release asset for cross-reposit
   assert.match(workflow, /generated-spine\.zip/);
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
 });
+
+
+test('push on the trusted source branch runs conversion and publishes the native package', () => {
+  assert.match(workflow, /name: Prepare committed sample PSD2JSON fixture\\n        if: github\\.event_name == 'push'/);
+  assert.match(workflow, /name: Convert PSD2JSON with live public Planner and Generator\\n        if: github\\.event_name == 'push'/);
+  assert.match(workflow, /name: Publish pinned native handoff package\\n        if: github\\.event_name == 'push'/);
+});
