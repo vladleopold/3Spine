@@ -22,6 +22,7 @@ on:
       - 'ci/psd2json-to-spine.py'
       - 'ci/tests/psd2json-runtime-acceptance.test.mjs'
       - 'ci/spine-runtime-zip-check.mjs'
+      - 'ci/spine-webgl-render-check.mjs'
       - 'ci/tests/test_source_layer_inventory.py'
       - 'ci/tests/source-layer-mapping.test.mjs'
       - 'ci/source-layer-mapping.mjs'
