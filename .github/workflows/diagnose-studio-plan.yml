@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/diagnose-studio-plan.yml'
       - 'ci/spine-runtime-zip-check.mjs'
+      - 'ci/source-layer-mapping.mjs'
+      - 'ci/tests/source-layer-mapping.test.mjs'
   push:
     branches: [main]
     paths: ['.github/workflows/diagnose-studio-plan.yml']
@@ -21,7 +23,7 @@ jobs:
   check:
     if: github.repository == 'vladleopold/3Spine'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Checkout public runtime harness
         uses: actions/checkout@v4
@@ -32,6 +34,8 @@ jobs:
           node-version: '22'
       - name: Install pinned Spine 4.3 runtime
         run: npm install --no-save --no-package-lock --ignore-scripts @esotericsoftware/spine-core@4.3.16
+      - name: Test source-layer asset mapping contract
+        run: node --test ci/tests/source-layer-mapping.test.mjs
       - name: Verify production three times with synthetic source-preserving scenes and ZIPs
         shell: bash
         run: |
@@ -47,22 +51,68 @@ jobs:
             instructions: 'Preserve both source layers, setup and draw order.'
           };
           const headers = {origin: 'https://spineanimator.github.io', 'content-type': 'application/json'};
-          const base = 'https://spine-studio.spine-animator-f8692224.workers.dev';
+          const planner = 'https://spine-plan-api.spine-animator-f8692224.workers.dev';
+          async function fetchWithRetry(url, options, label) {
+            let lastError;
+            for (let attempt = 0; attempt < 4; attempt++) {
+              let response;
+              try {
+                response = await fetch(url, {...options, signal: AbortSignal.timeout(25000)});
+              } catch (error) {
+                lastError = error;
+                if (attempt === 3) throw new Error(label + ' network request exhausted retries: ' + error);
+                const delay = Math.min(8000, 1000 * (2 ** attempt));
+                console.warn(label + ' network error; retry ' + (attempt + 1) + '/3 in ' + delay + 'ms');
+                await new Promise(resolve => setTimeout(resolve, delay));
+                continue;
+              }
+              if (response.ok) return response;
+              const status = response.status;
+              const detail = (await response.text()).slice(0, 800);
+              if (!(status === 429 || (status >= 500 && status <= 599)) || attempt === 3) {
+                throw new Error(label + ' HTTP ' + status + ': ' + detail);
+              }
+              const delay = Math.min(8000, 1000 * (2 ** attempt));
+              console.warn(label + ' HTTP ' + status + '; retry ' + (attempt + 1) + '/3 in ' + delay + 'ms');
+              lastError = new Error(label + ' HTTP ' + status + ': ' + detail);
+              await new Promise(resolve => setTimeout(resolve, delay));
+            }
+            throw lastError || new Error(label + ' request exhausted retries');
+          }
+          async function requestPlan() {
+            const queuedResponse = await fetchWithRetry(planner + '/api/plan-async', {
+              method: 'POST', headers, body: JSON.stringify(body)
+            }, 'Planner enqueue');
+            const queued = await queuedResponse.json();
+            const jobId = queued.jobId;
+            if (typeof jobId !== 'string' || jobId.length !== 36) {
+              throw new Error('Planner async endpoint did not return a valid jobId');
+            }
+            const deadline = Date.now() + 590000;
+            while (Date.now() < deadline) {
+              const statusResponse = await fetchWithRetry(
+                planner + '/api/plan-status?id=' + encodeURIComponent(jobId),
+                {method: 'GET', headers: {origin: headers.origin}},
+                'Planner status'
+              );
+              const state = await statusResponse.json();
+              if (state.status === 'complete') {
+                if (!state.plan || typeof state.plan !== 'object') throw new Error('Planner completed without a plan object');
+                return state.plan;
+              }
+              if (state.status === 'failed') {
+                throw new Error('Planner job failed: ' + JSON.stringify(state.error || {}));
+              }
+              if (state.status !== 'queued' && state.status !== 'running') {
+                throw new Error('Planner returned unknown job status: ' + state.status);
+              }
+              await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+            throw new Error('Planner async job exceeded 590-second deadline');
+          }
           for (let iteration = 1; iteration <= 3; iteration++) {
             console.log('QA_ITERATION', iteration);
-            const planRes = await fetch(base + '/api/plan', {
-              method: 'POST',
-              headers,
-              body: JSON.stringify(body),
-              signal: AbortSignal.timeout(25000)
-            });
-            const raw = await planRes.text();
-            console.log('QA_PLAN_HTTP', planRes.status);
-            if (!planRes.ok) {
-              console.error('QA_PLAN_ERROR', raw.slice(0, 800));
-              process.exit(1);
-            }
-            const plan = JSON.parse(raw);
+            const plan = await requestPlan();
             const nodes = plan.scene?.nodes || [];
             const clips = plan.scene?.clips || [];
             console.log('QA_SCENE', JSON.stringify({
@@ -77,17 +127,12 @@ jobs:
                 plan.validation?.sourceLayers !== 2) {
               throw Error('Invalid source-preserving 2-layer scene');
             }
-            const buildRes = await fetch('https://spine-generator.spine-animator-f8692224.workers.dev/api/build', {
+            const buildRes = await fetchWithRetry('https://spine-generator.spine-animator-f8692224.workers.dev/api/build', {
               method: 'POST',
               headers,
-              body: JSON.stringify({canvas: {width: 1, height: 1}, layers, scene: plan.scene}),
-              signal: AbortSignal.timeout(25000)
-            });
+              body: JSON.stringify({canvas: {width: 1, height: 1}, layers, scene: plan.scene})
+            }, 'Generator');
             console.log('QA_ZIP_HTTP', buildRes.status, buildRes.headers.get('content-type'));
-            if (!buildRes.ok) {
-              console.error('QA_ZIP_ERROR', (await buildRes.text()).slice(0, 800));
-              process.exit(1);
-            }
             const zip = Buffer.from(await buildRes.arrayBuffer());
             if (zip.length < 200 || zip.subarray(0, 4).toString('hex') !== '504b0304') {
               throw Error('Invalid ZIP result');
@@ -105,7 +150,7 @@ jobs:
       - name: Safely extract planner ZIP for runtime import
         run: |
           python3 - <<'PY'
-          import os, stat, zipfile
+          import json, os, stat, tempfile, zipfile
           from pathlib import PurePosixPath
           archive = '/tmp/qa-spine.zip'
           destination = '/tmp/qa-spine-package'
@@ -121,6 +166,36 @@ jobs:
                       raise SystemExit('Unsafe ZIP member path: ' + name)
                   if stat.S_ISLNK(mode):
                       raise SystemExit('Symbolic links are not accepted: ' + name)
+              inventory_layers = []
+              for index, name in enumerate(('body', 'highlight')):
+                  source_id = f'source-layer-{index}'
+                  inventory_layers.append({
+                      'id': source_id, 'sourceName': name, 'sourceIndex': index,
+                      'sourceRecordId': None, 'kind': 'raster', 'visible': True,
+                      'opacity': 255, 'depth': index, 'groupPath': [],
+                      'bounds': {'x': 0, 'y': 0, 'width': 1, 'height': 1},
+                      'selected': False, 'exported': True, 'exportId': name,
+                      'excludedReason': None,
+                  })
+              inventory = {
+                  'schemaVersion': 1, 'sourceFileName': 'studio-planner-canary',
+                  'layerCount': len(inventory_layers),
+                  'exportedLayerCount': len(inventory_layers), 'excludedLayerCount': 0,
+                  'layers': inventory_layers,
+              }
+              source_map = {
+                  'version': 1, 'sourceFileName': 'studio-planner-canary',
+                  'sourceLayers': inventory_layers,
+              }
+              fd, enriched = tempfile.mkstemp(suffix='.zip')
+              os.close(fd)
+              with zipfile.ZipFile(enriched, 'w', compression=zipfile.ZIP_DEFLATED) as output:
+                  for info in zf.infolist():
+                      output.writestr(info, zf.read(info.filename))
+                  output.writestr('source-layer-inventory.json', json.dumps(inventory))
+                  output.writestr('source-layer-map.json', json.dumps(source_map))
+          os.replace(enriched, archive)
+          with zipfile.ZipFile(archive) as zf:
               zf.extractall(destination)
           PY
       - name: Import generated planner ZIP into Spine Runtime

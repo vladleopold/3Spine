@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { validateSourceLayerMapping } from './source-layer-mapping.mjs';
 
 const root = path.resolve(process.env.SPINE_ZIP_DIR || 'spine-package');
 const runtimePath = path.resolve('node_modules/@esotericsoftware/spine-core/dist/index.js');
@@ -49,8 +50,50 @@ function evaluatePose(R, data, animationName, time) {
 
 async function main() {
   assert.ok(fs.existsSync(runtimePath), 'pinned @esotericsoftware/spine-core runtime is not installed');
+  const sourceInventory = JSON.parse(readRequired('source-layer-inventory.json').toString('utf8'));
+  assert.equal(sourceInventory.schemaVersion, 1, 'unsupported source inventory schema');
+  assert.ok(Array.isArray(sourceInventory.layers), 'source inventory layers must be an array');
+  assert.equal(sourceInventory.layerCount, sourceInventory.layers.length, 'source inventory layer count mismatch');
+  const sourceIds = new Set();
+  const exportIds = new Set();
+  let exportedLayerCount = 0;
+  let excludedLayerCount = 0;
+  sourceInventory.layers.forEach((layer, index) => {
+    assert.equal(layer.sourceIndex, index, 'source layer indices must be contiguous and ordered');
+    assert.equal(layer.id, 'source-layer-' + index, 'source layer IDs must be stable and unique');
+    assert.ok(!sourceIds.has(layer.id), 'duplicate source layer ID: ' + layer.id);
+    sourceIds.add(layer.id);
+    assert.equal(typeof layer.sourceName, 'string', 'source layer name must be preserved');
+    assert.equal(typeof layer.exported, 'boolean', 'source layer export state must be explicit');
+    if (layer.exported) {
+      exportedLayerCount += 1;
+      assert.equal(typeof layer.exportId, 'string', 'exported source layer must have a generated export ID');
+      assert.ok(layer.exportId.length > 0 && !exportIds.has(layer.exportId), 'generated export IDs must be unique and non-empty');
+      exportIds.add(layer.exportId);
+      assert.equal(layer.excludedReason, null, 'exported source layer cannot have an exclusion reason');
+    } else {
+      excludedLayerCount += 1;
+      assert.equal(layer.exportId, null, 'excluded source layer cannot map to a generated layer');
+      assert.equal(typeof layer.excludedReason, 'string', 'excluded source layer must explain why it was excluded');
+    }
+  });
+  assert.equal(sourceInventory.exportedLayerCount, exportedLayerCount, 'exported source layer count mismatch');
+  assert.equal(sourceInventory.excludedLayerCount, excludedLayerCount, 'excluded source layer count mismatch');
+
   const skeleton = JSON.parse(readRequired('skeleton.json').toString('utf8'));
   const atlasText = readRequired('skeleton.atlas').toString('utf8');
+  const sourceMap = JSON.parse(readRequired('source-layer-map.json').toString('utf8'));
+  const sourceLayerMapping = validateSourceLayerMapping({
+    inventory: sourceInventory,
+    sourceMap,
+    skeleton,
+    atlasText,
+    fileExists: name => {
+      if (!isSafeArchivePath(name)) return false;
+      const file = path.resolve(root, name);
+      return file.startsWith(root + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile();
+    },
+  });
   const R = await import(pathToFileURL(runtimePath).href);
   const atlas = new R.TextureAtlas(atlasText);
 
@@ -103,6 +146,13 @@ async function main() {
     animations: animationNames,
     movingAnimations,
     atlasPages: texturePages,
+    sourceLayerInventory: {
+      layerCount: sourceInventory.layerCount,
+      exportedLayerCount,
+      excludedLayerCount,
+      sourceFileName: sourceInventory.sourceFileName || null,
+    },
+    sourceLayerMapping,
     manifestRenderEvidence: manifest?.renderEvidence?.status || null,
     note: 'Spine Runtime parse and pose validation only; this is not Spine Editor GUI rendering.',
   };

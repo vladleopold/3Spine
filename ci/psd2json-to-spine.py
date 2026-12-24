@@ -173,9 +173,74 @@ def extract_spine_zip(data: bytes, destination: str) -> None:
         archive.extractall(destination)
 
 
+
+def embed_source_layer_inventory(spine_zip: bytes, inventory: list[dict], source_file_name: str | None) -> bytes:
+    """Append auditable source-layer provenance without altering Spine runtime assets."""
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(spine_zip), "r") as source:
+        if "source-layer-inventory.json" in source.namelist():
+            raise ValueError("Generator ZIP already contains source-layer-inventory.json")
+        with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as target:
+            for info in source.infolist():
+                target.writestr(info, source.read(info.filename))
+            payload = {
+                "schemaVersion": 1,
+                "sourceFileName": source_file_name,
+                "layerCount": len(inventory),
+                "exportedLayerCount": sum(1 for layer in inventory if layer["exported"]),
+                "excludedLayerCount": sum(1 for layer in inventory if not layer["exported"]),
+                "layers": inventory,
+            }
+            target.writestr(
+                "source-layer-inventory.json",
+                json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"),
+            )
+    return output.getvalue()
+
+
 def png_data_uri(data: bytes) -> str:
     return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
 
+
+
+def build_source_layer_inventory(items: list, parents: list[str] | None = None) -> list[dict]:
+    """Retain every raster leaf, including empty layers, with stable positional IDs."""
+    inventory = []
+    next_index = 0
+
+    def visit(nodes: list, group_path: list[str]) -> None:
+        nonlocal next_index
+        if not isinstance(nodes, list):
+            raise ValueError("PSD2JSON group layers must be an array")
+        for layer in nodes:
+            if not isinstance(layer, dict):
+                raise ValueError("PSD2JSON contains invalid layer metadata")
+            label = str(layer.get("name") or "unnamed")
+            if layer.get("set") is True:
+                visit(layer.get("layers"), group_path + [label])
+                continue
+            index = next_index
+            next_index += 1
+            empty = layer.get("empty") is True
+            inventory.append({
+                "id": f"source-layer-{index}",
+                "sourceName": label,
+                "sourceIndex": index,
+                "sourceRecordId": layer.get("id") or layer.get("recordId"),
+                "kind": "raster",
+                "visible": bool(layer.get("visible", True)),
+                "opacity": layer.get("opacity", 255),
+                "depth": layer.get("depth", 0),
+                "groupPath": group_path,
+                "bounds": layer.get("bounds"),
+                "selected": bool(layer.get("selected", False)),
+                "exported": not empty,
+                "exportId": None if empty else f"source-layer-{index}",
+                "excludedReason": "empty-layer" if empty else None,
+            })
+
+    visit(items, parents or [])
+    return inventory
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -278,10 +343,12 @@ def main() -> int:
     composite_uri = png_data_uri(image_buffer.getvalue())
     source_file_name = (metadata.get("name") or metadata.get("fileName")
                         or metadata.get("filename") or metadata.get("sourceFileName"))
+    source_layer_inventory = build_source_layer_inventory(metadata.get("layers"))
     body = {
         "image": composite_uri,
         "layers": layers,
         "sourceLayers": source_layers,
+        "sourceLayerInventory": source_layer_inventory,
         "sourceFileName": source_file_name,
         "description": "Animate this layered PSD composition while preserving every source layer, its initial pose, positions and draw order.",
         "instructions": "Preserve all source layers, canvas dimensions, layer bounds and draw order. Do not flatten the scene. Do not create any animation tracks with property opacity; use x, y, rotation, scaleX, and scaleY tracks instead.",
@@ -302,6 +369,7 @@ def main() -> int:
         "sourceFileName": source_file_name,
         "scene": scene,
     })
+    spine_zip = embed_source_layer_inventory(spine_zip, source_layer_inventory, source_file_name)
     with open(args.output, "wb") as output:
         output.write(spine_zip)
     extract_spine_zip(spine_zip, args.extract_dir)

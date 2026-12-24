@@ -57,3 +57,15 @@ test('Spine Runtime samples intermediate animation poses instead of only the ret
   assert.match(runtimeChecker, /evaluatePose\(R, data, animation\.name, duration \* fraction\)/);
   assert.match(runtimeChecker, /sampledPoses\.some\(pose => pose !== start\)/);
 });
+
+
+test('Spine Runtime acceptance validates the complete source-layer inventory embedded in the ZIP', () => {
+  const runtimeChecker = fs.readFileSync('ci/spine-runtime-zip-check.mjs', 'utf8');
+  assert.match(runtimeChecker, /source-layer-inventory\.json/);
+  assert.match(runtimeChecker, /sourceInventory\.layerCount/);
+  assert.match(runtimeChecker, /sourceIndex/);
+  assert.match(runtimeChecker, /excludedReason/);
+  assert.match(runtimeChecker, /exportId/);
+  assert.match(runtimeChecker, /sourceLayerInventory/);
+  assert.doesNotMatch(runtimeChecker, /\\n\\s+layerCount/, 'runtime report must contain real line breaks, not escaped literal sequences');
+});
