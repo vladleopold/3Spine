@@ -68,7 +68,7 @@ jobs:
       - name: Install harness and official Spine Runtime
         run: |
           npm ci
-          npm install --no-save --no-package-lock --ignore-scripts @esotericsoftware/spine-core@4.3.16
+          npm install --no-save --no-package-lock --ignore-scripts @esotericsoftware/spine-core@4.3.16 @esotericsoftware/spine-player@4.3.16
 
       - name: Run route contract tests
         run: |
@@ -149,6 +149,14 @@ jobs:
         if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         run: node ci/spine-runtime-zip-check.mjs
 
+      - name: Install Chromium for headless WebGL evidence
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        run: npx playwright install --with-deps chromium
+
+      - name: Render Spine animation in official WebGL Player
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        run: node ci/spine-webgl-render-check.mjs
+
       - name: Upload conversion and Runtime reports
         if: always() && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v4
@@ -157,6 +165,7 @@ jobs:
           path: |
             artifacts/conversion-report.json
             artifacts/runtime-report.json
+            artifacts/render-evidence/
             ${{ runner.temp }}/generated-spine.zip
           if-no-files-found: warn
           retention-days: 14
