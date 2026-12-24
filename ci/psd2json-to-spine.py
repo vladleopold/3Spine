@@ -353,7 +353,7 @@ def main() -> int:
         "sourceLayerInventory": source_layer_inventory,
         "sourceFileName": source_file_name,
         "description": "Create at least one playable animation clip named main-anim with a duration of 3 seconds. Animate visible non-background layers using x, y, rotation, scaleX, and scaleY while preserving every source layer, its initial pose, positions and draw order.",
-        "instructions": "Return a non-empty scene.clips array containing main-anim. The clip must contain visible motion over time, not a static pose: animate visible non-background layers using x, y, rotation, scaleX, and scaleY, then settle back toward the initial composition. Keep the background/static base layer still. Preserve all source layers, canvas dimensions, layer bounds and draw order. Do not flatten the scene. Do not create any animation tracks with property opacity; use transform tracks only.",
+        "instructions": "Return a non-empty scene.clips array containing main-anim. The clip must contain visible motion over time, not a static pose: animate visible non-background layers using x, y, rotation, scaleX, and scaleY, then settle back toward the initial composition. Keep the background/static base layer still. Preserve all source layers, canvas dimensions, layer bounds and draw order. Do not flatten the scene. Do not create any animation tracks with property opacity; use x, y, rotation, scaleX, and scaleY tracks instead.",
     }
     plan = request_plan(body)
     scene = plan.get("scene") or {}
