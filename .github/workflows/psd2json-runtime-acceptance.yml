@@ -5,17 +5,21 @@ on:
   push:
     branches:
       - 'feat/psd2json-to-spine-runtime-20261224'
+      - 'test/psd-source-layer-inventory-20261224'
     paths:
       - '.github/workflows/psd2json-runtime-acceptance.yml'
       - 'ci/psd2json-to-spine.py'
       - 'ci/tests/psd2json-runtime-acceptance.test.mjs'
       - 'ci/tests/test_source_layer_inventory.py'
+      - 'ci/spine-runtime-zip-check.mjs'
       - 'fixtures/psd2json-sample-package.zip.b64'
   pull_request:
     paths:
       - '.github/workflows/psd2json-runtime-acceptance.yml'
       - 'ci/psd2json-to-spine.py'
       - 'ci/tests/psd2json-runtime-acceptance.test.mjs'
+      - 'ci/spine-runtime-zip-check.mjs'
+      - 'ci/tests/test_source_layer_inventory.py'
       - 'fixtures/psd2json-sample-package.zip.b64'
   workflow_dispatch:
     inputs:
