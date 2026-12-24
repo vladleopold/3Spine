@@ -92,3 +92,12 @@ test('manual production dispatch is pinned to the approved total.psd source and 
   assert.match(converter, /Source PSD filename mismatch/);
   assert.match(converter, /Source PSD canvas mismatch/);
 });
+
+
+test('manual dispatch can download the validated ZIP directly from the public source Release', () => {
+  assert.match(workflow, /release_tag:/);
+  assert.match(workflow, /gh release download/);
+  assert.match(workflow, /SpineAnimator\/spine-web-source/);
+  assert.match(workflow, /total_win_layers\.zip/);
+  assert.match(workflow, /RELEASE_TAG/);
+});
