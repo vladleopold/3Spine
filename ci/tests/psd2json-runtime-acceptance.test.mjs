@@ -125,3 +125,13 @@ test('Spine 4.3 WebGL player acceptance captures rendered frames in headless Chr
   assert.ok(renderer.includes("pathname === '/'"));
   assert.ok(!renderer.includes('page.setContent('), 'the browser must load a served page instead of navigating to a missing root');
 });
+
+
+test('public Run #138 fixture publishes a pinned release asset for cross-repository native handoff', () => {
+  assert.match(workflow, /contents: write/);
+  assert.match(workflow, /name: Publish pinned native handoff package/);
+  assert.match(workflow, /softprops\/action-gh-release@v2/);
+  assert.match(workflow, /psd2json-run138-native-input/);
+  assert.match(workflow, /generated-spine\.zip/);
+  assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+});
