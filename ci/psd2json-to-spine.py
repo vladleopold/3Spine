@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Convert a public PSD2JSON ZIP through Studio Planner/Generator and verify the package with Spine Runtime."""
+from __future__ import annotations
+
+import argparse
+import base64
+import io
+import json
+import os
+import re
+import stat
+import sys
+import urllib.request
+import zipfile
+from pathlib import PurePosixPath
+from urllib.parse import unquote, urlparse
+
+from PIL import Image
+
+PLAN_URL = "https://spine-studio.spine-animator-f8692224.workers.dev/api/plan"
+BUILD_URL = "https://spine-generator.spine-animator-f8692224.workers.dev/api/build"
+MAX_ARCHIVE = 200 * 1024 * 1024
+MAX_PIXELS = 25_000_000
+HEADERS = {
+    "Origin": "https://spineanimator.github.io",
+    "Content-Type": "application/json",
+    "User-Agent": "3Spine-PSD2JSON-Runtime-Acceptance/1.0",
+}
+
+
+def safe_member(name: str) -> bool:
+    path = PurePosixPath(name)
+    return bool(name and not path.is_absolute() and "\\" not in name
+                and all(part not in ("", ".", "..") for part in name.split("/")))
+
+
+def read_archive(path: str) -> tuple[dict, dict[str, bytes]]:
+    raw = open(path, "rb").read()
+    if len(raw) > MAX_ARCHIVE:
+        raise ValueError("PSD2JSON archive exceeds 200 MB")
+    for _ in range(3):
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            files = {}
+            nested = []
+            total = 0
+            for info in archive.infolist():
+                if info.is_dir():
+                    continue
+                if not safe_member(info.filename):
+                    raise ValueError("Unsafe archive path: " + info.filename)
+                if stat.S_ISLNK((info.external_attr >> 16) & 0xFFFF):
+                    raise ValueError("Archive symlinks are not accepted")
+                total += info.file_size
+                if total > MAX_ARCHIVE:
+                    raise ValueError("Expanded PSD2JSON archive exceeds 200 MB")
+                data = archive.read(info)
+                if info.filename.lower().endswith(".zip"):
+                    nested.append(data)
+                else:
+                    files[info.filename] = data
+        json_names = [n for n in files if n.lower().endswith(".json")]
+        if json_names:
+            if len(json_names) != 1:
+                raise ValueError("Archive must contain exactly one PSD2JSON JSON document")
+            metadata = json.loads(files[json_names[0]].decode("utf-8-sig"))
+            if not isinstance(metadata, dict) or not isinstance(metadata.get("size"), list):
+                raise ValueError("Input JSON is not a PSD2JSON document")
+            return metadata, files
+        if len(nested) != 1:
+            raise ValueError("Could not identify one nested PSD2JSON archive")
+        raw = nested[0]
+    raise ValueError("Nested ZIP depth exceeds safety limit")
+
+
+def request_json(url: str, payload: dict) -> dict:
+    data = json.dumps(payload, separators=(",", ":")).encode()
+    request = urllib.request.Request(url, data=data, headers=HEADERS, method="POST")
+    with urllib.request.urlopen(request, timeout=45) as response:
+        if response.status != 200:
+            raise RuntimeError(f"Service returned HTTP {response.status}")
+        result = json.loads(response.read().decode("utf-8"))
+    if not isinstance(result, dict):
+        raise ValueError("Service returned a non-object JSON response")
+    return result
+
+
+def png_data_uri(data: bytes) -> str:
+    return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--extract-dir", required=True)
+    args = parser.parse_args()
+
+    metadata, files = read_archive(args.input)
+    width, height = metadata["size"]
+    if (not isinstance(width, int) or not isinstance(height, int)
+            or width < 1 or height < 1 or width * height > MAX_PIXELS):
+        raise ValueError("Invalid PSD2JSON canvas dimensions")
+    if metadata.get("options", {}).get("flattenOpacity") is not True:
+        raise ValueError("PSD2JSON export must use flattenOpacity=true")
+
+    layers = []
+    composite = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    for layer in metadata.get("layers", []):
+        if not isinstance(layer, dict) or layer.get("set") is True or layer.get("empty") is True:
+            continue
+        if layer.get("empty") is not False:
+            raise ValueError("Layer empty-state metadata is missing")
+        bounds = layer.get("bounds")
+        if not isinstance(bounds, list) or len(bounds) != 4:
+            raise ValueError("Layer bounds are missing: " + str(layer.get("name")))
+        x, y, right, bottom = [int(round(float(v))) for v in bounds]
+        if x < 0 or y < 0 or right <= x or bottom <= y or right > width or bottom > height:
+            raise ValueError("Layer bounds are outside the PSD canvas: " + str(layer.get("name")))
+        name = unquote(str(layer.get("path") or ""))
+        if not safe_member(name) or not name.lower().endswith(".png") or name not in files:
+            raise ValueError("Missing or unsafe PNG asset for layer: " + str(layer.get("name")))
+        data = files[name]
+        with Image.open(io.BytesIO(data)) as source:
+            image = source.convert("RGBA")
+        if abs(image.width - (right - x)) > 1 or abs(image.height - (bottom - y)) > 1:
+            raise ValueError("Layer PNG dimensions do not match bounds: " + str(layer.get("name")))
+        if image.size != (right - x, bottom - y):
+            image = image.resize((right - x, bottom - y))
+        composite.alpha_composite(image, (x, y))
+        layers.append({
+            "id": str(layer.get("name") or f"layer-{layer.get('index', len(layers))}"),
+            "image": png_data_uri(data),
+            "bounds": {"x": x, "y": y, "width": right - x, "height": bottom - y},
+        })
+    if not layers:
+        raise ValueError("PSD2JSON contains no non-empty raster layers")
+
+    image_buffer = io.BytesIO()
+    composite.save(image_buffer, format="PNG")
+    composite_uri = png_data_uri(image_buffer.getvalue())
+    body = {
+        "image": composite_uri,
+        "layers": layers,
+        "description": "Animate this layered PSD composition while preserving every source layer, its initial pose, positions and draw order.",
+        "instructions": "Preserve all source layers, canvas dimensions, layer bounds and draw order. Do not flatten the scene.",
+    }
+    plan = request_json(PLAN_URL, body)
+    scene = plan.get("scene") or {}
+    validation = plan.get("validation") or {}
+    if (len(scene.get("nodes") or []) < len(layers)
+            or not (scene.get("clips") or [])
+            or validation.get("initialPosePreserved") is not True
+            or validation.get("drawOrderPreserved") is not True):
+        raise ValueError("Planner did not preserve source layers and initial scene state")
+    package = request_json(BUILD_URL, {
+        "canvas": {"width": width, "height": height},
+        "layers": layers,
+        "scene": scene,
+    })
+    # The build endpoint is expected to return ZIP bytes; request_json is not used for this response.
+    raise RuntimeError("Unexpected JSON response from ZIP builder; binary ZIP response required")
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as error:
+        print("PSD2JSON to Spine conversion failed:", error, file=sys.stderr)
+        raise SystemExit(1)
