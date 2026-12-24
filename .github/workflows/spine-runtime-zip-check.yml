@@ -1,0 +1,121 @@
+name: Spine Runtime ZIP acceptance (Ubuntu)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/spine-runtime-zip-check.yml'
+      - 'ci/spine-runtime-zip-check.mjs'
+      - 'ci/tests/spine-runtime-zip-check-workflow.test.mjs'
+      - 'package.json'
+  workflow_dispatch:
+    inputs:
+      zip_url:
+        description: 'Public HTTPS URL of a generated Spine ZIP containing skeleton.json and skeleton.atlas'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spine-runtime-zip-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  runtime-acceptance:
+    name: Import ZIP and evaluate animation poses • Ubuntu 24.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout public runtime harness
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install pinned harness dependencies
+        run: npm ci
+
+      - name: Install pinned official Spine 4.3 runtime
+        run: npm install --no-save --no-package-lock --ignore-scripts @esotericsoftware/spine-core@4.3.13
+
+      - name: Test route contract
+        run: |
+          node --check ci/spine-runtime-zip-check.mjs
+          node --test ci/tests/*.test.mjs
+
+      - name: Download generated Spine ZIP
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ZIP_URL: ${{ inputs.zip_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          value = os.environ["ZIP_URL"]
+          parsed = urlparse(value)
+          allowed = {"github.com", "objects.githubusercontent.com", "githubusercontent.com"}
+          if parsed.scheme != "https" or parsed.hostname not in allowed:
+              raise SystemExit("zip_url must be HTTPS on github.com or a GitHub artifact host")
+          PY
+          mkdir -p "$RUNNER_TEMP/spine-runtime-input"
+          curl --fail --location --retry 3 --retry-all-errors --max-time 180 "$ZIP_URL" \
+            --output "$RUNNER_TEMP/generated-spine.zip"
+          test -s "$RUNNER_TEMP/generated-spine.zip"
+          echo "SPINE_ZIP=$RUNNER_TEMP/generated-spine.zip" >> "$GITHUB_ENV"
+
+      - name: Validate archive paths and extract package
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          python3 - <<'PY'
+          import os, stat, zipfile
+          from pathlib import PurePosixPath
+          archive = os.environ["SPINE_ZIP"]
+          destination = os.path.join(os.environ["RUNNER_TEMP"], "spine-package")
+          with zipfile.ZipFile(archive) as zf:
+              names = zf.namelist()
+              if "skeleton.json" not in names or "skeleton.atlas" not in names:
+                  raise SystemExit("ZIP root must contain skeleton.json and skeleton.atlas")
+              for info in zf.infolist():
+                  name = info.filename
+                  path = PurePosixPath(name)
+                  mode = info.external_attr >> 16
+                  if path.is_absolute() or ".." in path.parts or "\\" in name:
+                      raise SystemExit("Unsafe ZIP member path: " + name)
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit("Symbolic links are not accepted: " + name)
+              zf.extractall(destination)
+          PY
+          echo "SPINE_ZIP_DIR=$RUNNER_TEMP/spine-package" >> "$GITHUB_ENV"
+
+      - name: Import skeleton and atlas into Spine Runtime
+        if: github.event_name == 'workflow_dispatch'
+        run: node ci/spine-runtime-zip-check.mjs
+
+      - name: Upload runtime verification report
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: spine-runtime-acceptance-${{ github.run_id }}
+          path: artifacts/runtime-report.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Summarize route
+        if: always()
+        run: |
+          {
+            echo "## Spine Runtime ZIP acceptance"
+            echo "- Runner: public GitHub-hosted ubuntu-24.04"
+            echo "- Runtime: @esotericsoftware/spine-core 4.3.13"
+            echo "- Input: public HTTPS ZIP URL; no private checkout or iMac"
+            echo "- PR: static contract tests only; manual dispatch: actual ZIP import and pose validation"
+            echo "- This validates Spine Runtime parsing and evaluated animation poses, not Spine Editor GUI rendering."
+          } >> "$GITHUB_STEP_SUMMARY"
