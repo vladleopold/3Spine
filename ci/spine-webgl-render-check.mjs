@@ -19,13 +19,18 @@ if (!pages.length) throw new Error('Atlas has no PNG page');
 for (const page of new Set(pages)) {
   const source = path.join(root, page);
   if (!fs.existsSync(source)) throw new Error('Missing atlas page: ' + page);
-  fs.copyFileSync(source, path.join(assets, path.basename(page)));
+  const target = path.join(assets, page);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.copyFileSync(source, target);
 }
 
 const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
   let file;
-  if (pathname.startsWith('/assets/')) file = path.join(assets, path.basename(pathname));
+  if (pathname.startsWith('/assets/')) {
+    file = path.resolve(assets, '.' + pathname.slice('/assets'.length));
+    if (!file.startsWith(assets + path.sep)) file = null;
+  }
   else if (pathname === '/player.js') file = path.resolve('node_modules/@esotericsoftware/spine-player/dist/iife/spine-player.js');
   else if (pathname === '/player.css') file = path.resolve('node_modules/@esotericsoftware/spine-player/dist/spine-player.css');
   if (!file || !fs.existsSync(file)) { res.writeHead(404); res.end('not found'); return; }
