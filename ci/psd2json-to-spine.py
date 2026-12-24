@@ -257,7 +257,7 @@ def main() -> int:
         "image": composite_uri,
         "layers": layers,
         "description": "Animate this layered PSD composition while preserving every source layer, its initial pose, positions and draw order.",
-        "instructions": "Preserve all source layers, canvas dimensions, layer bounds and draw order. Do not flatten the scene.",
+        "instructions": "Preserve all source layers, canvas dimensions, layer bounds and draw order. Do not flatten the scene. All animation track values for property opacity MUST be normalized decimal values from 0.0 through 1.0; never emit opacity key values as percentages or 0–255 values.",
     }
     plan = request_plan(body)
     scene = plan.get("scene") or {}
