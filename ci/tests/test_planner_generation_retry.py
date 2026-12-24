@@ -10,7 +10,7 @@ SPEC.loader.exec_module(MODULE)
 
 class PlannerGenerationRetryTests(unittest.TestCase):
     def test_missing_animation_clips_retries_the_async_planner_job(self):
-        expected = {"scene": {"clips": [{"name": "main-anim"}]}}
+        expected = {"scene": {"nodes": [{"id": "a"}], "clips": [{"name": "main-anim"}]}, "validation": {"initialPosePreserved": True, "drawOrderPreserved": True, "sourceLayers": 1}}
         with patch.object(
             MODULE,
             "request_plan",
