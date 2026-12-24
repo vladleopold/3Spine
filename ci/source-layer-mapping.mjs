@@ -1,10 +1,35 @@
 const provenanceFields = [
   'id', 'sourceName', 'sourceIndex', 'sourceRecordId', 'kind', 'visible',
-  'opacity', 'depth', 'groupPath', 'selected', 'exported', 'exportId', 'excludedReason',
+  'depth', 'groupPath', 'selected', 'exported', 'exportId', 'excludedReason',
 ];
 
-function comparableLayer(layer) {
-  return Object.fromEntries(provenanceFields.map(key => [key, layer[key]]));
+function normalizeBounds(bounds) {
+  if (bounds == null) return null;
+  if (Array.isArray(bounds) && bounds.length === 4) {
+    const [left, top, right, bottom] = bounds.map(Number);
+    if (![left, top, right, bottom].every(Number.isFinite)) return bounds;
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
+  if (typeof bounds === 'object' &&
+      ['x', 'y', 'width', 'height'].every(key => Number.isFinite(Number(bounds[key])))) {
+    return {
+      x: Number(bounds.x),
+      y: Number(bounds.y),
+      width: Number(bounds.width),
+      height: Number(bounds.height),
+    };
+  }
+  return bounds;
+}
+
+function comparableLayer(layer, { flattenedOpacity = false } = {}) {
+  const comparable = Object.fromEntries(provenanceFields.map(key => [key, layer[key]]));
+  // PSD2JSON exports use flattenOpacity=true: source alpha is baked into the
+  // PNG, so Planner's source map must carry neutral opacity without rewriting
+  // the original 0..255 provenance value in source-layer-inventory.json.
+  comparable.opacity = flattenedOpacity ? 1 : layer.opacity;
+  comparable.bounds = normalizeBounds(layer.bounds);
+  return comparable;
 }
 
 export function validateSourceLayerMapping({ inventory, sourceMap, skeleton, atlasText, fileExists }) {
@@ -14,8 +39,8 @@ export function validateSourceLayerMapping({ inventory, sourceMap, skeleton, atl
   if (!sourceMap || !Array.isArray(sourceMap.sourceLayers)) {
     throw new Error('missing source-layer-map sourceLayers');
   }
-  const expectedMap = inventory.layers.filter(layer => layer.exported).map(comparableLayer);
-  const actualMap = sourceMap.sourceLayers.map(comparableLayer);
+  const expectedMap = inventory.layers.filter(layer => layer.exported).map(layer => comparableLayer(layer, { flattenedOpacity: true }));
+  const actualMap = sourceMap.sourceLayers.map(layer => comparableLayer(layer));
   if (JSON.stringify(expectedMap) !== JSON.stringify(actualMap)) {
     throw new Error('inventory and source-layer-map differ');
   }

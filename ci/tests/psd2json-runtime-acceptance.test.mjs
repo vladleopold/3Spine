@@ -38,7 +38,7 @@ test('PSD2JSON converter validates layers and calls the live Planner and Generat
   assert.match(converter, /status == "complete"/);
   assert.match(converter, /status == "failed"/);
   assert.match(converter, /Do not create any animation tracks with property opacity/i);
-  assert.match(converter, /use x, y, rotation, scaleX, and scaleY tracks instead/i);
+  assert.match(converter, /animate visible non-background layers using x, y, rotation, scaleX, and scaleY/i);
   assert.match(converter, /time\.monotonic\(\) \+ 590/);
   assert.doesNotMatch(converter, /spine-studio\.spine-animator-f8692224\.workers\.dev\/api\/plan/);
   assert.match(converter, /spine-generator\.spine-animator-f8692224\.workers\.dev\/api\/build/);
@@ -68,4 +68,17 @@ test('Spine Runtime acceptance validates the complete source-layer inventory emb
   assert.match(runtimeChecker, /exportId/);
   assert.match(runtimeChecker, /sourceLayerInventory/);
   assert.doesNotMatch(runtimeChecker, /\\n\\s+layerCount/, 'runtime report must contain real line breaks, not escaped literal sequences');
+});
+
+test('flattened PSD opacity stays in source inventory but Planner receives neutral opacity', () => {
+  assert.match(converter, /source_layer_inventory = build_source_layer_inventory\(metadata\.get\("layers"\)\)/);
+  assert.match(converter, /"opacity": layer\.get\("opacity", 255\)/);
+  assert.match(converter, /"opacity": 1\.0/);
+  assert.match(converter, /flattenOpacity=true/);
+});
+
+test('Planner prompt explicitly requires a playable animation clip with transform motion', () => {
+  assert.match(converter, /Create at least one playable animation clip named main-anim/i);
+  assert.match(converter, /duration of 3 seconds/i);
+  assert.match(converter, /animate visible non-background layers using x, y, rotation, scaleX, and scaleY/i);
 });
