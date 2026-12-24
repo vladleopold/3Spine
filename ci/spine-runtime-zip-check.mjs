@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+
+const root = path.resolve(process.env.SPINE_ZIP_DIR || 'spine-package');
+const runtimePath = path.resolve('node_modules/@esotericsoftware/spine-core/dist/index.js');
+const reportPath = path.resolve('artifacts/runtime-report.json');
+
+function isSafeArchivePath(name) {
+  if (typeof name !== 'string' || !name || name.includes('\\\\') || name.startsWith('/')) return false;
+  const parts = name.split('/');
+  return parts.every(part => part && part !== '.' && part !== '..');
+}
+
+function readRequired(name) {
+  assert.ok(isSafeArchivePath(name), 'unsafe archive path: ' + name);
+  const file = path.resolve(root, name);
+  assert.ok(file.startsWith(root + path.sep), 'archive path escaped extraction root');
+  assert.ok(fs.existsSync(file) && fs.statSync(file).isFile(), 'missing archive member: ' + name);
+  return fs.readFileSync(file);
+}
+
+function poseSignature(skeleton) {
+  return JSON.stringify({
+    bones: skeleton.bones.map(bone => [
+      bone.worldX, bone.worldY, bone.a, bone.b, bone.c, bone.d,
+    ]),
+    slots: skeleton.slots.map(slot => [
+      slot.data.name,
+      slot.getAttachment()?.name || null,
+      slot.color.r, slot.color.g, slot.color.b, slot.color.a,
+    ]),
+    drawOrder: skeleton.drawOrder.map(slot => slot.data.name),
+  });
+}
+
+function evaluatePose(R, data, animationName, time) {
+  const skeleton = new R.Skeleton(data);
+  const state = new R.AnimationState(new R.AnimationStateData(data));
+  state.setAnimation(0, animationName, false);
+  if (time > 0) state.update(time);
+  state.apply(skeleton);
+  skeleton.updateWorldTransform(R.Physics.update);
+  return poseSignature(skeleton);
+}
+
+async function main() {
+  assert.ok(fs.existsSync(runtimePath), 'pinned @esotericsoftware/spine-core runtime is not installed');
+  const skeleton = JSON.parse(readRequired('skeleton.json').toString('utf8'));
+  const atlasText = readRequired('skeleton.atlas').toString('utf8');
+  const R = await import(pathToFileURL(runtimePath).href);
+  const atlas = new R.TextureAtlas(atlasText);
+
+  assert.ok(atlas.pages.length > 0, 'atlas contains no texture pages');
+  const texturePages = [];
+  for (const page of atlas.pages) {
+    assert.ok(isSafeArchivePath(page.name), 'unsafe atlas texture path: ' + page.name);
+    const bytes = readRequired(page.name);
+    assert.ok(bytes.length > 8 && bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])),
+      'atlas page is not a PNG: ' + page.name);
+    page.setTexture({
+      setFilters() {},
+      setWraps() {},
+      getImage() { return { width: page.width || 4096, height: page.height || 4096 }; },
+      dispose() {},
+    });
+    texturePages.push({ name: page.name, bytes: bytes.length });
+  }
+
+  const data = new R.SkeletonJson(new R.AtlasAttachmentLoader(atlas)).readSkeletonData(skeleton);
+  const animationNames = data.animations.map(animation => animation.name);
+  assert.ok(animationNames.length > 0, 'skeleton has no animations');
+  assert.ok(data.bones.length > 0, 'skeleton has no bones');
+  assert.ok(data.slots.length > 0, 'skeleton has no slots');
+
+  const movingAnimations = [];
+  for (const animation of data.animations) {
+    const duration = Number(animation.duration || 0);
+    if (!(duration > 0)) continue;
+    const start = evaluatePose(R, data, animation.name, 0);
+    const end = evaluatePose(R, data, animation.name, Math.max(0.001, duration * 0.9));
+    if (start !== end) movingAnimations.push(animation.name);
+  }
+  assert.ok(movingAnimations.length > 0,
+    'runtime loaded animation tracks but no animation changed the evaluated skeleton pose');
+
+  let manifest = null;
+  if (fs.existsSync(path.join(root, 'manifest.json'))) {
+    manifest = JSON.parse(readRequired('manifest.json').toString('utf8'));
+  }
+  const report = {
+    status: 'passed',
+    runtime: '@esotericsoftware/spine-core@4.3.13',
+    skeletonSpineVersion: skeleton.skeleton?.spine || null,
+    bones: data.bones.length,
+    slots: data.slots.length,
+    animations: animationNames,
+    movingAnimations,
+    atlasPages: texturePages,
+    manifestRenderEvidence: manifest?.renderEvidence?.status || null,
+    note: 'Spine Runtime parse and pose validation only; this is not Spine Editor GUI rendering.',
+  };
+  fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\\n');
+  console.log(JSON.stringify(report, null, 2));
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
