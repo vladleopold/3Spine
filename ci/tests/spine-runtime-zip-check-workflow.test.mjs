@@ -44,3 +44,11 @@ test('installed official Spine Runtime exposes the import and animation APIs', a
     assert.equal(typeof runtime[name], 'function', 'missing Spine Runtime API: ' + name);
   }
 });
+
+test('pose sampling uses Spine 4.3 Posed APIs instead of legacy direct slot methods', () => {
+  assert.ok(harness.includes('bone.appliedPose.worldX'));
+  assert.ok(harness.includes('slot.pose.attachment'));
+  assert.ok(harness.includes('slot.pose.color'));
+  assert.ok(harness.includes('skeleton.drawOrder.appliedPose'));
+  assert.ok(!harness.includes('slot.getAttachment'));
+});
