@@ -28,8 +28,12 @@ on:
   workflow_dispatch:
     inputs:
       psd2json_url:
-        description: 'Public HTTPS GitHub URL of a PSD2JSON ZIP (JSON + transparent PNG layers)'
-        required: true
+        description: 'Optional public HTTPS GitHub URL of a PSD2JSON ZIP'
+        required: false
+        type: string
+      release_tag:
+        description: 'Optional public release tag in SpineAnimator/spine-web-source containing total_win_layers.zip'
+        required: false
         type: string
 
 permissions:
@@ -70,10 +74,21 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         env:
           PSD2JSON_URL: ${{ inputs.psd2json_url }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
+          if [[ -n "$RELEASE_TAG" && -n "$PSD2JSON_URL" ]]; then
+            echo "Choose release_tag or psd2json_url, not both" >&2
+            exit 2
+          fi
+          if [[ -n "$RELEASE_TAG" ]]; then
+            gh release download "$RELEASE_TAG" --repo SpineAnimator/spine-web-source \
+              --pattern 'total_win_layers.zip' --dir "$RUNNER_TEMP"
+            mv "$RUNNER_TEMP/total_win_layers.zip" "$RUNNER_TEMP/psd2json-input.zip"
+          elif [[ -n "$PSD2JSON_URL" ]]; then
+            python3 - <<'PY'
           import os
           from urllib.parse import urlparse
           parsed = urlparse(os.environ["PSD2JSON_URL"])
@@ -81,10 +96,10 @@ jobs:
           if parsed.scheme != "https" or parsed.hostname not in allowed:
               raise SystemExit("psd2json_url must be HTTPS on github.com or a GitHub artifact host")
           PY
-          curl --fail --location --proto-redir =https --max-redirs 5 --retry 3 --retry-all-errors --max-time 180 \
-            --write-out '%{url_effective}' "$PSD2JSON_URL" \
-            --output "$RUNNER_TEMP/psd2json-input.zip" > "$RUNNER_TEMP/psd2json-final-url.txt"
-          python3 - <<'PY'
+            curl --fail --location --proto-redir =https --max-redirs 5 --retry 3 --retry-all-errors --max-time 180 \
+              --write-out '%{url_effective}' "$PSD2JSON_URL" \
+              --output "$RUNNER_TEMP/psd2json-input.zip" > "$RUNNER_TEMP/psd2json-final-url.txt"
+            python3 - <<'PY'
           import os
           from urllib.parse import urlparse
           final_url = open(os.path.join(os.environ["RUNNER_TEMP"], "psd2json-final-url.txt"), encoding="utf-8").read().strip()
@@ -93,6 +108,10 @@ jobs:
           if parsed.scheme != "https" or parsed.hostname not in allowed:
               raise SystemExit("Final redirected URL must remain on an approved GitHub host")
           PY
+          else
+            echo "Provide release_tag or psd2json_url" >&2
+            exit 2
+          fi
           test -s "$RUNNER_TEMP/psd2json-input.zip"
 
       - name: Prepare committed PSD2JSON sample fixture
