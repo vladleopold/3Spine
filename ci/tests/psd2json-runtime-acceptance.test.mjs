@@ -27,5 +27,6 @@ test('PSD2JSON converter validates layers and calls the live Planner and Generat
   assert.match(converter, /timeout=60/);
   assert.match(converter, /retryable = \{429, 500, 502, 503, 504\}/);
   assert.match(converter, /range\(4\)/);
+  assert.match(converter, /startswith\(b"PK\\x03\\x04"\)/);
   assert.match(workflow, /SPINE_ZIP_DIR/);
 });
