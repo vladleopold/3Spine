@@ -156,19 +156,34 @@ def request_plan(payload: dict) -> dict:
 
 
 def request_plan_with_generation_retry(payload: dict, max_attempts: int = 3) -> dict:
-    """Retry only when the asynchronous model omitted animation clips."""
+    """Retry only the known semantic failure where Planner generates no animation clip."""
     if not isinstance(max_attempts, int) or max_attempts < 1 or max_attempts > 3:
         raise ValueError("Planner generation retry limit must be 1..3")
+    current = dict(payload)
+    expected_layers = len(current.get("layers") or [])
     last_error = None
     for attempt in range(max_attempts):
         try:
-            return request_plan(payload)
+            plan = request_plan(current)
+            validate_planner_scene(plan, expected_layers)
+            return plan
         except ValueError as error:
-            if "did not return animation clips" not in str(error):
+            message = str(error).lower()
+            missing_clips = (
+                "did not return animation clips" in message
+                or "clips=0" in message
+            )
+            if not missing_clips:
                 raise
             last_error = error
             if attempt + 1 >= max_attempts:
                 break
+            current = dict(current)
+            current["instructions"] = str(current.get("instructions") or "") + (
+                " RETRY REQUIREMENT: the previous result contained no playable animation clip. "
+                "Return a non-empty scene.clips array containing main-anim, with visible transform "
+                "motion over time. Do not return a static scene."
+            )
             print(
                 f"Planner returned no animation clips; regenerating scene ({attempt + 1}/{max_attempts - 1})",
                 file=sys.stderr,
