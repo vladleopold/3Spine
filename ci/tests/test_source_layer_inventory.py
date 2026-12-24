@@ -78,6 +78,8 @@ class SourceLayerInventoryTests(unittest.TestCase):
         self.assertIn("source-layer-inventory.json", workflow)
         self.assertIn("sourceIndex", workflow)
         self.assertIn("exportId", workflow)
+        self.assertIn("Do not create animation tracks with property opacity", workflow)
+        self.assertIn("opacity values must remain in the 0..1 range", workflow)
 
 
 if __name__ == "__main__":
