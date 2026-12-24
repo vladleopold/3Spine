@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const workflow = fs.readFileSync('.github/workflows/spine-runtime-zip-check.yml', 'utf8');
+const harness = fs.readFileSync('ci/spine-runtime-zip-check.mjs', 'utf8');
+
+test('Spine Runtime ZIP acceptance uses public Ubuntu and manual ZIP URL input', () => {
+  assert.match(workflow, /runs-on: ubuntu-24\.04/);
+  assert.match(workflow, /^  workflow_dispatch:/m);
+  assert.match(workflow, /zip_url:/);
+  assert.match(workflow, /contents: read/);
+  assert.doesNotMatch(workflow, /runs-on: self-hosted|3Spine-core|SOURCE_REPO_TOKEN/);
+});
+
+test('workflow pins the official Spine 4.3 runtime and runs the ZIP importer', () => {
+  assert.ok(workflow.includes('@esotericsoftware/spine-core@4.3.13'));
+  assert.ok(workflow.includes('node ci/spine-runtime-zip-check.mjs'));
+  assert.ok(workflow.includes('actions/upload-artifact@v4'));
+});
+
+test('runtime harness validates ZIP safety, atlas pages, skeleton data and animation poses', () => {
+  assert.ok(harness.includes('isSafeArchivePath'));
+  assert.ok(harness.includes('TextureAtlas'));
+  assert.ok(harness.includes('SkeletonJson'));
+  assert.ok(harness.includes('AnimationState'));
+  assert.ok(harness.includes('movingAnimations'));
+  assert.ok(harness.includes('runtime-report.json'));
+});
