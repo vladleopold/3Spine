@@ -82,3 +82,13 @@ test('Planner prompt explicitly requires a playable animation clip with transfor
   assert.match(converter, /duration of 3 seconds/i);
   assert.match(converter, /animate visible non-background layers using x, y, rotation, scaleX, and scaleY/i);
 });
+
+
+test('manual production dispatch is pinned to the approved total.psd source and canvas', () => {
+  assert.match(workflow, /--expected-source-file total\\.psd/);
+  assert.match(workflow, /--expected-canvas 1050x677/);
+  assert.match(converter, /--expected-source-file/);
+  assert.match(converter, /--expected-canvas/);
+  assert.match(converter, /Source PSD filename mismatch/);
+  assert.match(converter, /Source PSD canvas mismatch/);
+});
