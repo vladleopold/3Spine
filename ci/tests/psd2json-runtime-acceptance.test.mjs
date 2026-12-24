@@ -26,6 +26,9 @@ test('PSD2JSON converter validates layers and calls the live Planner and Generat
   assert.match(converter, /def request_plan\(/);
   assert.match(converter, /status == "complete"/);
   assert.match(converter, /status == "failed"/);
+  assert.match(converter, /def normalize_opacity_keys\(/);
+  assert.match(converter, /key\[\"value\"\] = value \/ 255/);
+  assert.match(converter, /normalize_opacity_keys\(plan\)/);
   assert.match(converter, /time\.monotonic\(\) \+ 590/);
   assert.doesNotMatch(converter, /spine-studio\.spine-animator-f8692224\.workers\.dev\/api\/plan/);
   assert.match(converter, /spine-generator\.spine-animator-f8692224\.workers\.dev\/api\/build/);
