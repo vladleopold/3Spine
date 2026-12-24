@@ -7,6 +7,7 @@ on:
       - '.github/workflows/spine-runtime-zip-check.yml'
       - 'ci/spine-runtime-zip-check.mjs'
       - 'ci/tests/spine-runtime-zip-check-workflow.test.mjs'
+      - '.github/workflows/diagnose-studio-plan.yml'
       - 'ci/spine-link-full-cloud-e2e.mjs'
       - 'ci/tests/spine-link-licensed-e2e-workflow.test.mjs'
       - 'package.json'
