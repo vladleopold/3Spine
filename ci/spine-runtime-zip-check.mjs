@@ -92,7 +92,7 @@ async function main() {
   }
   const report = {
     status: 'passed',
-    runtime: '@esotericsoftware/spine-core@4.3.13',
+    runtime: '@esotericsoftware/spine-core@4.3.16',
     skeletonSpineVersion: skeleton.skeleton?.spine || null,
     bones: data.bones.length,
     slots: data.slots.length,
