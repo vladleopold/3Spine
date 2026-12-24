@@ -154,6 +154,58 @@ def request_plan(payload: dict) -> dict:
     raise TimeoutError("Async Planner did not complete within 590 seconds")
 
 
+
+def request_plan_with_generation_retry(payload: dict, max_attempts: int = 3) -> dict:
+    """Retry only when the asynchronous model omitted animation clips."""
+    if not isinstance(max_attempts, int) or max_attempts < 1 or max_attempts > 3:
+        raise ValueError("Planner generation retry limit must be 1..3")
+    last_error = None
+    for attempt in range(max_attempts):
+        try:
+            return request_plan(payload)
+        except ValueError as error:
+            if "did not return animation clips" not in str(error):
+                raise
+            last_error = error
+            if attempt + 1 >= max_attempts:
+                break
+            print(
+                f"Planner returned no animation clips; regenerating scene ({attempt + 1}/{max_attempts - 1})",
+                file=sys.stderr,
+            )
+    raise ValueError("Planner generation retries exhausted: " + str(last_error)) from last_error
+
+
+def validate_planner_scene(plan: dict, layer_count: int) -> dict:
+    """Reject incomplete Planner output and report its response shape without fabricating clips."""
+    scene = plan.get("scene") if isinstance(plan, dict) else None
+    scene = scene if isinstance(scene, dict) else {}
+    validation = plan.get("validation") if isinstance(plan, dict) else None
+    validation = validation if isinstance(validation, dict) else {}
+    nodes = scene.get("nodes") or []
+    clips = scene.get("clips") or []
+    valid = (
+        isinstance(nodes, list) and len(nodes) >= layer_count
+        and isinstance(clips, list) and bool(clips)
+        and validation.get("initialPosePreserved") is True
+        and validation.get("drawOrderPreserved") is True
+        and validation.get("sourceLayers") == layer_count
+    )
+    if not valid:
+        scene_keys = sorted(scene.keys())
+        validation_keys = sorted(validation.keys())
+        raise ValueError(
+            "Planner scene validation failed: "
+            f"scene keys={scene_keys}; nodes={len(nodes) if isinstance(nodes, list) else 'invalid'}; "
+            f"clips={len(clips) if isinstance(clips, list) else 'invalid'}; "
+            f"validation keys={validation_keys}; "
+            f"initialPosePreserved={validation.get('initialPosePreserved')}; "
+            f"drawOrderPreserved={validation.get('drawOrderPreserved')}; "
+            f"sourceLayers={validation.get('sourceLayers')}; expectedSourceLayers={layer_count}"
+        )
+    return scene
+
+
 def request_zip(payload: dict) -> bytes:
     result, content_type = post_with_retry(BUILD_URL, payload, timeout=60)
     if len(result) < 100 or not result.startswith(b"PK\x03\x04"):
@@ -355,15 +407,8 @@ def main() -> int:
         "description": "Create at least one playable animation clip named main-anim with a duration of 3 seconds. Animate visible non-background layers using x, y, rotation, scaleX, and scaleY while preserving every source layer, its initial pose, positions and draw order.",
         "instructions": "Return a non-empty scene.clips array containing main-anim. The clip must contain visible motion over time, not a static pose: animate visible non-background layers using x, y, rotation, scaleX, and scaleY, then settle back toward the initial composition. Keep the background/static base layer still. Preserve all source layers, canvas dimensions, layer bounds and draw order. Do not flatten the scene. Do not create any animation tracks with property opacity; use x, y, rotation, scaleX, and scaleY tracks instead.",
     }
-    plan = request_plan(body)
-    scene = plan.get("scene") or {}
-    validation = plan.get("validation") or {}
-    if (len(scene.get("nodes") or []) < len(layers)
-            or not (scene.get("clips") or [])
-            or validation.get("initialPosePreserved") is not True
-            or validation.get("drawOrderPreserved") is not True
-            or validation.get("sourceLayers") != len(layers)):
-        raise ValueError("Planner did not preserve source layers and initial scene state")
+    plan = request_plan_with_generation_retry(body)
+    scene = validate_planner_scene(plan, len(layers))
     spine_zip = request_zip({
         "canvas": {"width": width, "height": height},
         "layers": layers,
