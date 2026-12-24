@@ -1,4 +1,5 @@
 name: PSD2JSON to Spine Runtime acceptance (Ubuntu)
+# Keep this workflow path-triggered so converter and acceptance changes always receive a fresh Ubuntu run.
 
 on:
   push:
