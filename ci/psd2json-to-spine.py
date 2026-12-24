@@ -114,7 +114,7 @@ def request_json(url: str, payload: dict) -> dict:
 
 def request_zip(payload: dict) -> bytes:
     result, content_type = post_with_retry(BUILD_URL, payload, timeout=60)
-    if len(result) < 100 or not result.startswith(b"PK\\x03\\x04"):
+    if len(result) < 100 or not result.startswith(b"PK\x03\x04"):
         raise ValueError("Generator did not return a ZIP archive (content-type: " + content_type + ")")
     return result
 
