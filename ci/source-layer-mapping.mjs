@@ -1,3 +1,12 @@
+const provenanceFields = [
+  'id', 'sourceName', 'sourceIndex', 'sourceRecordId', 'kind', 'visible',
+  'opacity', 'depth', 'groupPath', 'selected', 'exported', 'exportId', 'excludedReason',
+];
+
+function comparableLayer(layer) {
+  return Object.fromEntries(provenanceFields.map(key => [key, layer[key]]));
+}
+
 export function validateSourceLayerMapping({ inventory, sourceMap, skeleton, atlasText, fileExists }) {
   if (!inventory || inventory.schemaVersion !== 1 || !Array.isArray(inventory.layers)) {
     throw new Error('invalid source-layer inventory');
@@ -5,7 +14,9 @@ export function validateSourceLayerMapping({ inventory, sourceMap, skeleton, atl
   if (!sourceMap || !Array.isArray(sourceMap.sourceLayers)) {
     throw new Error('missing source-layer-map sourceLayers');
   }
-  if (JSON.stringify(inventory.layers) !== JSON.stringify(sourceMap.sourceLayers)) {
+  const expectedMap = inventory.layers.filter(layer => layer.exported).map(comparableLayer);
+  const actualMap = sourceMap.sourceLayers.map(comparableLayer);
+  if (JSON.stringify(expectedMap) !== JSON.stringify(actualMap)) {
     throw new Error('inventory and source-layer-map differ');
   }
 
