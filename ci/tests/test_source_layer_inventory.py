@@ -57,6 +57,12 @@ class SourceLayerInventoryTests(unittest.TestCase):
         self.assertEqual(len(payload["layers"]), 2)
         self.assertEqual(payload["layers"][0]["excludedReason"], "empty-layer")
 
+    def test_studio_planner_canary_embeds_source_inventory_before_runtime_check(self):
+        workflow = Path(".github/workflows/diagnose-studio-plan.yml").read_text()
+        self.assertIn("source-layer-inventory.json", workflow)
+        self.assertIn("sourceIndex", workflow)
+        self.assertIn("exportId", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()
