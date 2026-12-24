@@ -30,7 +30,7 @@ test('runtime harness validates ZIP safety, atlas pages, skeleton data and anima
 
 const diagnostic = fs.readFileSync('.github/workflows/diagnose-studio-plan.yml', 'utf8');
 
-test('Ubuntu Studio diagnostic imports the generated planner ZIP into Spine Runtime', () => {
+test('Studio planner ZIP is safely extracted and validated by Spine Runtime', () => {
   assert.ok(diagnostic.includes('actions/checkout@v4'));
   assert.ok(diagnostic.includes('@esotericsoftware/spine-core@4.3.13'));
   assert.ok(diagnostic.includes('unzip -q /tmp/qa-spine.zip'));
