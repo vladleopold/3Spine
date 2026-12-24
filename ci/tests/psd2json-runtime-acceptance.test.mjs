@@ -20,5 +20,5 @@ test('PSD2JSON converter validates source layers and builds through the public s
   assert.match(converter, /spine-studio\.spine-animator-f8692224\.workers\.dev\/api\/plan/);
   assert.match(converter, /spine-generator\.spine-animator-f8692224\.workers\.dev\/api\/build/);
   assert.match(converter, /AbortSignal\.timeout/);
-  assert.match(converter, /SPINE_ZIP_DIR/);
+  assert.match(workflow, /SPINE_ZIP_DIR/);
 });
