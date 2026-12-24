@@ -9,7 +9,7 @@ test('PSD2JSON acceptance downloads a public archive and runs the converter on U
   assert.match(workflow, /runs-on: ubuntu-24\.04/);
   assert.match(workflow, /psd2json_url:/);
   assert.match(workflow, /Prepare committed PSD2JSON sample fixture/);
-  assert.match(workflow, /github.event_name == 'pull_request'/);
+  assert.match(workflow, /github.event_name == 'pull_request'/);\n  assert.match(workflow, /github.event_name == 'push'/);
   assert.match(workflow, /fixtures\/psd2json-sample-package.zip.b64/);
   assert.match(workflow, /python3 ci\/psd2json-to-spine\.py/);
   assert.match(workflow, /node ci\/spine-runtime-zip-check\.mjs/);
