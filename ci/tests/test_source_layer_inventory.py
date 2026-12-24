@@ -29,6 +29,15 @@ class SourceLayerInventoryTests(unittest.TestCase):
         ])
         self.assertEqual(result[0]["groupPath"], ["FX"])
 
+    def test_indices_remain_unique_across_sibling_groups(self):
+        result = MODULE.build_source_layer_inventory([
+            {"name": "A", "set": True, "layers": [{"name": "Same", "empty": False}]},
+            {"name": "B", "set": True, "layers": [{"name": "Same", "empty": True}]},
+            {"name": "Tail", "empty": False},
+        ])
+        self.assertEqual([item["sourceIndex"] for item in result], [0, 1, 2])
+        self.assertEqual(len({item["id"] for item in result}), 3)
+
 
 if __name__ == "__main__":
     unittest.main()
