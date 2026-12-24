@@ -113,6 +113,7 @@ test('Spine 4.3 WebGL player acceptance captures rendered frames in headless Chr
   assert.match(workflow, /playwright install --with-deps chromium/);
   assert.match(workflow, /node ci\/spine-webgl-render-check\.mjs/);
   assert.match(workflow, /render-evidence/);
+  assert.match(workflow, /pull_request:[\s\S]*?'ci\/spine-webgl-render-check\.mjs'/);
   const renderer = fs.readFileSync('ci/spine-webgl-render-check.mjs', 'utf8');
   assert.match(renderer, /@esotericsoftware\/spine-player/);
   assert.match(renderer, /chromium\.launch/);
