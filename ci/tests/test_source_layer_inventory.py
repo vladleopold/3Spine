@@ -38,6 +38,25 @@ class SourceLayerInventoryTests(unittest.TestCase):
         self.assertEqual([item["sourceIndex"] for item in result], [0, 1, 2])
         self.assertEqual(len({item["id"] for item in result}), 3)
 
+    def test_inventory_is_embedded_in_generated_spine_zip(self):
+        import io
+        import json
+        import zipfile
+        source = io.BytesIO()
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr("skeleton.json", "{}")
+            archive.writestr("skeleton.atlas", "")
+        inventory = MODULE.build_source_layer_inventory([
+            {"name": "Blank", "empty": True},
+            {"name": "shine", "empty": False},
+        ])
+        enriched = MODULE.embed_source_layer_inventory(source.getvalue(), inventory, "fixture.psd")
+        with zipfile.ZipFile(io.BytesIO(enriched)) as archive:
+            payload = json.loads(archive.read("source-layer-inventory.json"))
+        self.assertEqual(payload["sourceFileName"], "fixture.psd")
+        self.assertEqual(len(payload["layers"]), 2)
+        self.assertEqual(payload["layers"][0]["excludedReason"], "empty-layer")
+
 
 if __name__ == "__main__":
     unittest.main()
