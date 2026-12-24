@@ -9,6 +9,7 @@ import json
 import os
 import stat
 import sys
+import time
 import urllib.request
 import zipfile
 from pathlib import PurePosixPath
@@ -71,22 +72,48 @@ def read_archive(path: str) -> tuple[dict, dict[str, bytes]]:
     raise ValueError("Nested ZIP depth exceeds safety limit")
 
 
-def request_json(url: str, payload: dict) -> dict:
+def post_with_retry(url: str, payload: dict, timeout: int) -> tuple[bytes, str]:
     data = json.dumps(payload, separators=(",", ":")).encode()
-    request = urllib.request.Request(url, data=data, headers=HEADERS, method="POST")
-    with urllib.request.urlopen(request, timeout=45) as response:
-        result = json.loads(response.read().decode("utf-8"))
+    retryable = {429, 500, 502, 503, 504}
+    last_error = None
+    for attempt in range(4):
+        request = urllib.request.Request(url, data=data, headers=HEADERS, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read(), response.headers.get("Content-Type", "").lower()
+        except urllib.error.HTTPError as error:
+            last_error = error
+            if error.code not in retryable or attempt == 3:
+                raise
+            retry_after = error.headers.get("Retry-After", "")
+            try:
+                delay = min(20, max(1, int(retry_after)))
+            except ValueError:
+                delay = 2 ** (attempt + 1)
+            print(f"Service HTTP {error.code}; retry {attempt + 1}/3 in {delay}s", file=sys.stderr)
+        except (urllib.error.URLError, TimeoutError) as error:
+            last_error = error
+            if attempt == 3:
+                raise
+            delay = 2 ** (attempt + 1)
+            print(f"Service network error; retry {attempt + 1}/3 in {delay}s: {error}", file=sys.stderr)
+        time.sleep(delay)
+    raise RuntimeError("Service request exhausted retries") from last_error
+
+
+def request_json(url: str, payload: dict) -> dict:
+    raw, content_type = post_with_retry(url, payload, timeout=45)
+    try:
+        result = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError("Planner returned invalid JSON (content-type: " + content_type + ")") from error
     if not isinstance(result, dict):
         raise ValueError("Service returned a non-object JSON response")
     return result
 
 
 def request_zip(payload: dict) -> bytes:
-    data = json.dumps(payload, separators=(",", ":")).encode()
-    request = urllib.request.Request(BUILD_URL, data=data, headers=HEADERS, method="POST")
-    with urllib.request.urlopen(request, timeout=60) as response:
-        content_type = response.headers.get("Content-Type", "").lower()
-        result = response.read()
+    result, content_type = post_with_retry(BUILD_URL, payload, timeout=60)
     if len(result) < 100 or not result.startswith(b"PK\\x03\\x04"):
         raise ValueError("Generator did not return a ZIP archive (content-type: " + content_type + ")")
     return result
