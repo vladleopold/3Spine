@@ -17,9 +17,9 @@ test('PSD2JSON acceptance downloads a public archive and runs the converter on U
   assert.match(workflow, /github\.com.*raw\.githubusercontent\.com.*objects\.githubusercontent\.com.*release-assets\.githubusercontent\.com.*githubusercontent\.com/s);
   assert.match(workflow, /python3 ci\/psd2json-to-spine\.py/);
   assert.match(workflow, /node ci\/spine-runtime-zip-check\.mjs/);
-  assert.match(workflow, /name: Prepare committed sample PSD2JSON fixture\n        if: github\.event_name == 'pull_request' \|\| \(github\.event_name == 'workflow_dispatch' && inputs\.sample_fixture == true\)/);
-  assert.match(workflow, /name: Convert PSD2JSON with live public Planner and Generator\n        if: github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/);
-  assert.match(workflow, /name: Import converted ZIP and evaluate animation poses in Spine Runtime\n        if: github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/);
+  assert.match(workflow, /name: Prepare committed sample PSD2JSON fixture\n        if: github\.event_name == 'push' \|\| github\.event_name == 'pull_request' \|\| \(github\.event_name == 'workflow_dispatch' && inputs\.sample_fixture == true\)/);
+  assert.match(workflow, /name: Convert PSD2JSON with live public Planner and Generator\n        if: github\.event_name == 'push' \|\| github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/);
+  assert.match(workflow, /name: Import converted ZIP and evaluate animation poses in Spine Runtime\n        if: github\.event_name == 'push' \|\| github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/);
   assert.match(workflow, /name: Download public PSD2JSON archive\n        if: github\.event_name == 'workflow_dispatch' && inputs\.sample_fixture != true/);
   assert.doesNotMatch(workflow, /name: Prepare committed PSD2JSON sample fixture/);
   assert.match(workflow, /contents: write/);
@@ -133,12 +133,12 @@ test('public Run #138 fixture publishes a pinned release asset for cross-reposit
   assert.match(workflow, /softprops\/action-gh-release@v2/);
   assert.match(workflow, /psd2json-run138-native-input/);
   assert.match(workflow, /generated-spine\.zip/);
-  assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.match(workflow, /github\.event_name == 'push' && github\.ref == 'refs\/heads\/feat\/isolated-psd2json-runtime-main-20261224/);
 });
 
 
 test('push on the trusted source branch runs conversion and publishes the native package', () => {
-  assert.match(workflow, /name: Prepare committed sample PSD2JSON fixture\\n        if: github\\.event_name == 'push' \\|\\|/);
-  assert.match(workflow, /name: Convert PSD2JSON with live public Planner and Generator\\n        if: github\\.event_name == 'push'/);
-  assert.match(workflow, /name: Publish pinned native handoff package\\n        if: github\\.event_name == 'push'/);
+  assert.match(workflow, /name: Prepare committed sample PSD2JSON fixture\n        if: github\.event_name == 'push' \|\| github\.event_name == 'pull_request' \|\| \(github\.event_name == 'workflow_dispatch' && inputs\.sample_fixture == true\)/);
+  assert.match(workflow, /name: Convert PSD2JSON with live public Planner and Generator\n        if: github\.event_name == 'push' \|\| github\.event_name == 'pull_request' \|\| github\.event_name == 'workflow_dispatch'/);
+  assert.match(workflow, /name: Publish pinned native handoff package\n        if: github\.event_name == 'push'/);
 });
