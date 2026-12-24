@@ -76,12 +76,33 @@ def request_json(url: str, payload: dict) -> dict:
     data = json.dumps(payload, separators=(",", ":")).encode()
     request = urllib.request.Request(url, data=data, headers=HEADERS, method="POST")
     with urllib.request.urlopen(request, timeout=45) as response:
-        if response.status != 200:
-            raise RuntimeError(f"Service returned HTTP {response.status}")
         result = json.loads(response.read().decode("utf-8"))
     if not isinstance(result, dict):
         raise ValueError("Service returned a non-object JSON response")
     return result
+
+
+def request_zip(payload: dict) -> bytes:
+    data = json.dumps(payload, separators=(",", ":")).encode()
+    request = urllib.request.Request(BUILD_URL, data=data, headers=HEADERS, method="POST")
+    with urllib.request.urlopen(request, timeout=60) as response:
+        content_type = response.headers.get("Content-Type", "").lower()
+        result = response.read()
+    if len(result) < 100 or not result.startswith(b"PK\\x03\\x04"):
+        raise ValueError("Generator did not return a ZIP archive (content-type: " + content_type + ")")
+    return result
+
+
+def extract_spine_zip(data: bytes, destination: str) -> None:
+    os.makedirs(destination, exist_ok=True)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        names = archive.namelist()
+        if "skeleton.json" not in names or "skeleton.atlas" not in names:
+            raise ValueError("Generator ZIP must contain skeleton.json and skeleton.atlas at its root")
+        for info in archive.infolist():
+            if not safe_member(info.filename) or stat.S_ISLNK((info.external_attr >> 16) & 0xFFFF):
+                raise ValueError("Generator ZIP contains an unsafe member: " + info.filename)
+        archive.extractall(destination)
 
 
 def png_data_uri(data: bytes) -> str:
@@ -152,13 +173,23 @@ def main() -> int:
             or validation.get("initialPosePreserved") is not True
             or validation.get("drawOrderPreserved") is not True):
         raise ValueError("Planner did not preserve source layers and initial scene state")
-    package = request_json(BUILD_URL, {
+    spine_zip = request_zip({
         "canvas": {"width": width, "height": height},
         "layers": layers,
         "scene": scene,
     })
-    # The build endpoint is expected to return ZIP bytes; request_json is not used for this response.
-    raise RuntimeError("Unexpected JSON response from ZIP builder; binary ZIP response required")
+    with open(args.output, "wb") as output:
+        output.write(spine_zip)
+    extract_spine_zip(spine_zip, args.extract_dir)
+    print(json.dumps({
+        "status": "zip-built",
+        "source": metadata.get("name") or "PSD2JSON archive",
+        "canvas": {"width": width, "height": height},
+        "sourceLayers": len(layers),
+        "plannerNodes": len(scene.get("nodes") or []),
+        "zipBytes": len(spine_zip),
+        "extractDir": args.extract_dir,
+    }))
 
 
 if __name__ == "__main__":
