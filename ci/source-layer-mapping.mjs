@@ -39,8 +39,8 @@ export function validateSourceLayerMapping({ inventory, sourceMap, skeleton, atl
       throw new Error('invalid source-layer inventory entry');
     }
     if (!layer.exported) {
-      if (layer.exportId !== null || attachmentPaths.has(layer.exportId) ||
-          atlasLines.has(layer.exportId) || (typeof layer.exportId === 'string' && fileExists('images/' + layer.exportId + '.png'))) {
+      if (layer.exportId !== null || attachmentPaths.has(layer.id) ||
+          atlasLines.has(layer.id) || fileExists('images/' + layer.id + '.png')) {
         throw new Error('excluded source layer leaked into generated assets: ' + layer.id);
       }
       continue;
