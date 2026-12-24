@@ -9,7 +9,7 @@ const runtimePath = path.resolve('node_modules/@esotericsoftware/spine-core/dist
 const reportPath = path.resolve('artifacts/runtime-report.json');
 
 function isSafeArchivePath(name) {
-  if (typeof name !== 'string' || !name || name.includes('\\\\') || name.startsWith('/')) return false;
+  if (typeof name !== 'string' || !name || name.includes(String.fromCharCode(92)) || name.startsWith('/')) return false;
   const parts = name.split('/');
   return parts.every(part => part && part !== '.' && part !== '..');
 }
