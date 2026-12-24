@@ -57,6 +57,22 @@ class SourceLayerInventoryTests(unittest.TestCase):
         self.assertEqual(len(payload["layers"]), 2)
         self.assertEqual(payload["layers"][0]["excludedReason"], "empty-layer")
 
+    def test_planner_missing_clips_reports_response_shape(self):
+        plan = {
+            "scene": {"nodes": [{"id": "a"}]},
+            "validation": {"initialPosePreserved": True, "drawOrderPreserved": True, "sourceLayers": 1},
+        }
+        with self.assertRaisesRegex(ValueError, "scene keys=.*nodes"):
+            MODULE.validate_planner_scene(plan, 1)
+
+    def test_planner_requires_animation_clips_without_silent_fallback(self):
+        plan = {
+            "scene": {"nodes": [{"id": "a"}], "clips": []},
+            "validation": {"initialPosePreserved": True, "drawOrderPreserved": True, "sourceLayers": 1},
+        }
+        with self.assertRaisesRegex(ValueError, "clips=0"):
+            MODULE.validate_planner_scene(plan, 1)
+
     def test_studio_planner_canary_embeds_source_inventory_before_runtime_check(self):
         workflow = Path(".github/workflows/diagnose-studio-plan.yml").read_text()
         self.assertIn("source-layer-inventory.json", workflow)
