@@ -67,4 +67,5 @@ test('Spine Runtime acceptance validates the complete source-layer inventory emb
   assert.match(runtimeChecker, /excludedReason/);
   assert.match(runtimeChecker, /exportId/);
   assert.match(runtimeChecker, /sourceLayerInventory/);
+  assert.doesNotMatch(runtimeChecker, /\\n\\s+layerCount/, 'runtime report must contain real line breaks, not escaped literal sequences');
 });
