@@ -69,3 +69,10 @@ test('Spine Runtime acceptance validates the complete source-layer inventory emb
   assert.match(runtimeChecker, /sourceLayerInventory/);
   assert.doesNotMatch(runtimeChecker, /\\n\\s+layerCount/, 'runtime report must contain real line breaks, not escaped literal sequences');
 });
+
+test('flattened PSD opacity stays in source inventory but Planner receives neutral opacity', () => {
+  assert.match(converter, /source_layer_inventory = build_source_layer_inventory\(metadata\.get\("layers"\)\)/);
+  assert.match(converter, /"opacity": layer\.get\("opacity", 255\)/);
+  assert.match(converter, /"opacity": 1\.0/);
+  assert.match(converter, /flattenOpacity=true/);
+});
