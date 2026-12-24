@@ -103,7 +103,7 @@ async function main() {
     note: 'Spine Runtime parse and pose validation only; this is not Spine Editor GUI rendering.',
   };
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
-  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\\n');
+  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + String.fromCharCode(10));
   console.log(JSON.stringify(report, null, 2));
 }
 
