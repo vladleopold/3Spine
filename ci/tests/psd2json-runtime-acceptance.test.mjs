@@ -106,3 +106,18 @@ test('manual dispatch can download the validated ZIP directly from the public so
   assert.match(workflow, /total_win_layers\.zip/);
   assert.match(workflow, /RELEASE_TAG/);
 });
+
+
+test('Spine 4.3 WebGL player acceptance captures rendered frames in headless Chromium', () => {
+  assert.match(workflow, /@esotericsoftware\/spine-player@4\.3\.16/);
+  assert.match(workflow, /playwright install --with-deps chromium/);
+  assert.match(workflow, /node ci\/spine-webgl-render-check\.mjs/);
+  assert.match(workflow, /render-evidence/);
+  const renderer = fs.readFileSync('ci/spine-webgl-render-check.mjs', 'utf8');
+  assert.match(renderer, /@esotericsoftware\/spine-player/);
+  assert.match(renderer, /chromium\.launch/);
+  assert.match(renderer, /page\.screenshot/);
+  assert.match(renderer, /main-anim/);
+  assert.match(renderer, /rendered-frame-count/);
+  assert.match(renderer, /WebGL/);
+});
