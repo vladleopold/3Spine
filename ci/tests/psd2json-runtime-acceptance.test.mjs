@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const workflow = fs.readFileSync('.github/workflows/psd2json-runtime-acceptance.yml', 'utf8');
-const converter = fs.readFileSync('ci/psd2json-to-spine.mjs', 'utf8');
+const converter = fs.readFileSync('ci/psd2json-to-spine.py', 'utf8');
 
 test('PSD2JSON acceptance downloads a public archive and runs the converter on Ubuntu', () => {
   assert.match(workflow, /runs-on: ubuntu-24\.04/);
