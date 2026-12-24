@@ -76,3 +76,9 @@ test('flattened PSD opacity stays in source inventory but Planner receives neutr
   assert.match(converter, /"opacity": 1\.0/);
   assert.match(converter, /flattenOpacity=true/);
 });
+
+test('Planner prompt explicitly requires a playable animation clip with transform motion', () => {
+  assert.match(converter, /Create at least one playable animation clip named main-anim/i);
+  assert.match(converter, /duration of 3 seconds/i);
+  assert.match(converter, /animate visible non-background layers using x, y, rotation, scaleX, and scaleY/i);
+});
