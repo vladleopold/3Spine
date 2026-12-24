@@ -174,6 +174,12 @@ def main() -> int:
     visit(metadata.get("layers"))
     if not layers:
         raise ValueError("PSD2JSON contains no non-empty raster layers")
+    if "layers_manifest.json" in files:
+        manifest = json.loads(files["layers_manifest.json"].decode("utf-8-sig"))
+        manifest_canvas = manifest.get("canvas") or {}
+        if (manifest_canvas.get("width") != width or manifest_canvas.get("height") != height
+                or manifest.get("layerCount") != len(layers)):
+            raise ValueError("layers_manifest.json does not match PSD2JSON canvas or non-empty layer count")
 
     image_buffer = io.BytesIO()
     composite.save(image_buffer, format="PNG")
