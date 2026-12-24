@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install pinned Spine 4.3 runtime
-        run: npm install --no-save --no-package-lock --ignore-scripts @esotericsoftware/spine-core@4.3.13
+        run: npm install --no-save --no-package-lock --ignore-scripts @esotericsoftware/spine-core@4.3.16
       - name: Verify production three times with synthetic source-preserving scenes and ZIPs
         shell: bash
         run: |
