@@ -51,7 +51,7 @@ jobs:
             instructions: 'Preserve both source layers, setup and draw order.'
           };
           const headers = {origin: 'https://spineanimator.github.io', 'content-type': 'application/json'};
-          const base = 'https://spine-studio.spine-animator-f8692224.workers.dev';
+          const planner = 'https://spine-plan-api.spine-animator-f8692224.workers.dev';
           async function fetchWithRetry(url, options, label) {
             let lastError;
             for (let attempt = 0; attempt < 4; attempt++) {
@@ -79,14 +79,40 @@ jobs:
             }
             throw lastError || new Error(label + ' request exhausted retries');
           }
+          async function requestPlan() {
+            const queuedResponse = await fetchWithRetry(planner + '/api/plan-async', {
+              method: 'POST', headers, body: JSON.stringify(body)
+            }, 'Planner enqueue');
+            const queued = await queuedResponse.json();
+            const jobId = queued.jobId;
+            if (typeof jobId !== 'string' || jobId.length !== 36) {
+              throw new Error('Planner async endpoint did not return a valid jobId');
+            }
+            const deadline = Date.now() + 590000;
+            while (Date.now() < deadline) {
+              const statusResponse = await fetchWithRetry(
+                planner + '/api/plan-status?id=' + encodeURIComponent(jobId),
+                {method: 'GET', headers: {origin: headers.origin}},
+                'Planner status'
+              );
+              const state = await statusResponse.json();
+              if (state.status === 'complete') {
+                if (!state.plan || typeof state.plan !== 'object') throw new Error('Planner completed without a plan object');
+                return state.plan;
+              }
+              if (state.status === 'failed') {
+                throw new Error('Planner job failed: ' + JSON.stringify(state.error || {}));
+              }
+              if (state.status !== 'queued' && state.status !== 'running') {
+                throw new Error('Planner returned unknown job status: ' + state.status);
+              }
+              await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+            throw new Error('Planner async job exceeded 590-second deadline');
+          }
           for (let iteration = 1; iteration <= 3; iteration++) {
             console.log('QA_ITERATION', iteration);
-            const planRes = await fetchWithRetry(base + '/api/plan', {
-              method: 'POST',
-              headers,
-              body: JSON.stringify(body)
-            }, 'Planner');
-            const plan = await planRes.json();
+            const plan = await requestPlan();
             const nodes = plan.scene?.nodes || [];
             const clips = plan.scene?.clips || [];
             console.log('QA_SCENE', JSON.stringify({
