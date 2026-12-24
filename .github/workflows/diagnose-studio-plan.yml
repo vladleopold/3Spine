@@ -185,7 +185,7 @@ jobs:
               }
               source_map = {
                   'version': 1, 'sourceFileName': 'studio-planner-canary',
-                  'sourceLayers': inventory_layers,
+                  'sourceLayers': [{**layer, 'opacity': 1.0} for layer in inventory_layers],
               }
               fd, enriched = tempfile.mkstemp(suffix='.zip')
               os.close(fd)
