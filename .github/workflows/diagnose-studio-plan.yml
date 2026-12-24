@@ -1,6 +1,10 @@
 name: Diagnose public Studio planner (synthetic 2-layer source)
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/diagnose-studio-plan.yml'
+      - 'ci/spine-runtime-zip-check.mjs'
   push:
     branches: [main]
     paths: ['.github/workflows/diagnose-studio-plan.yml']
