@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - '.github/workflows/spine-link-licensed-e2e.yml'
+      - '.github/workflows/spine-runtime-zip-check.yml'
+      - 'ci/spine-runtime-zip-check.mjs'
+      - 'ci/tests/spine-runtime-zip-check-workflow.test.mjs'
       - 'ci/spine-link-full-cloud-e2e.mjs'
       - 'ci/tests/spine-link-licensed-e2e-workflow.test.mjs'
       - 'package.json'
