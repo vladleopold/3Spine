@@ -42,7 +42,7 @@ jobs:
         run: npm ci
 
       - name: Install pinned official Spine 4.3 runtime
-        run: npm install --no-save --no-package-lock --ignore-scripts @esotericsoftware/spine-core@4.3.13
+        run: npm install --no-save --no-package-lock --ignore-scripts @esotericsoftware/spine-core@4.3.16
 
       - name: Test route contract
         run: |
@@ -114,7 +114,7 @@ jobs:
           {
             echo "## Spine Runtime ZIP acceptance"
             echo "- Runner: public GitHub-hosted ubuntu-24.04"
-            echo "- Runtime: @esotericsoftware/spine-core 4.3.13"
+            echo "- Runtime: @esotericsoftware/spine-core 4.3.16"
             echo "- Input: public HTTPS ZIP URL; no private checkout or iMac"
             echo "- PR: static contract tests only; manual dispatch: actual ZIP import and pose validation"
             echo "- This validates Spine Runtime parsing and evaluated animation poses, not Spine Editor GUI rendering."
