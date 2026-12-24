@@ -6,6 +6,7 @@ on:
     branches:
       - 'feat/psd2json-to-spine-runtime-20261224'
       - 'test/psd-source-layer-inventory-20261224'
+      - 'feat/isolated-psd2json-runtime-main-20261224'
     paths:
       - '.github/workflows/psd2json-runtime-acceptance.yml'
       - 'ci/psd2json-to-spine.py'
