@@ -119,5 +119,6 @@ test('Spine 4.3 WebGL player acceptance captures rendered frames in headless Chr
   assert.match(renderer, /page\.screenshot/);
   assert.match(renderer, /main-anim/);
   assert.match(renderer, /renderedFrameCount/);
+  assert.match(renderer, /path\.dirname\(page\)/);
   assert.match(renderer, /WebGL/);
 });
