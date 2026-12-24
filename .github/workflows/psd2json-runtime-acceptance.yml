@@ -1,0 +1,173 @@
+name: PSD2JSON to Spine Runtime acceptance (Ubuntu)
+# Keep this workflow path-triggered so converter and acceptance changes always receive a fresh Ubuntu run.
+
+on:
+  push:
+    branches:
+      - 'feat/psd2json-to-spine-runtime-20261224'
+      - 'test/psd-source-layer-inventory-20261224'
+    paths:
+      - '.github/workflows/psd2json-runtime-acceptance.yml'
+      - 'ci/psd2json-to-spine.py'
+      - 'ci/tests/psd2json-runtime-acceptance.test.mjs'
+      - 'ci/tests/test_source_layer_inventory.py'
+      - 'ci/tests/source-layer-mapping.test.mjs'
+      - 'ci/source-layer-mapping.mjs'
+      - 'ci/spine-runtime-zip-check.mjs'
+      - 'fixtures/psd2json-sample-package.zip.b64'
+  pull_request:
+    paths:
+      - '.github/workflows/psd2json-runtime-acceptance.yml'
+      - 'ci/psd2json-to-spine.py'
+      - 'ci/tests/psd2json-runtime-acceptance.test.mjs'
+      - 'ci/spine-runtime-zip-check.mjs'
+      - 'ci/tests/test_source_layer_inventory.py'
+      - 'ci/tests/source-layer-mapping.test.mjs'
+      - 'ci/source-layer-mapping.mjs'
+      - 'fixtures/psd2json-sample-package.zip.b64'
+  workflow_dispatch:
+    inputs:
+      psd2json_url:
+        description: 'Optional public HTTPS GitHub URL of a PSD2JSON ZIP'
+        required: false
+        type: string
+      release_tag:
+        description: 'Optional public release tag in SpineAnimator/spine-web-source containing total_win_layers.zip'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: psd2json-runtime-acceptance-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  convert-and-import:
+    name: PSD2JSON → Planner → Generator → Spine Runtime • Ubuntu 24.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout public runtime harness
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install harness and official Spine Runtime
+        run: |
+          npm ci
+          npm install --no-save --no-package-lock --ignore-scripts @esotericsoftware/spine-core@4.3.16
+
+      - name: Run route contract tests
+        run: |
+          node --check ci/spine-runtime-zip-check.mjs
+          node --test ci/tests/*.test.mjs
+
+      - name: Download public PSD2JSON archive
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          PSD2JSON_URL: ${{ inputs.psd2json_url }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$RELEASE_TAG" && -n "$PSD2JSON_URL" ]]; then
+            echo "Choose release_tag or psd2json_url, not both" >&2
+            exit 2
+          fi
+          if [[ -n "$RELEASE_TAG" ]]; then
+            gh release download "$RELEASE_TAG" --repo SpineAnimator/spine-web-source \
+              --pattern 'total_win_layers.zip' --dir "$RUNNER_TEMP"
+            mv "$RUNNER_TEMP/total_win_layers.zip" "$RUNNER_TEMP/psd2json-input.zip"
+          elif [[ -n "$PSD2JSON_URL" ]]; then
+            python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          parsed = urlparse(os.environ["PSD2JSON_URL"])
+          allowed = {"github.com", "raw.githubusercontent.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com", "githubusercontent.com"}
+          if parsed.scheme != "https" or parsed.hostname not in allowed:
+              raise SystemExit("psd2json_url must be HTTPS on github.com or a GitHub artifact host")
+          PY
+            curl --fail --location --proto-redir =https --max-redirs 5 --retry 3 --retry-all-errors --max-time 180 \
+              --write-out '%{url_effective}' "$PSD2JSON_URL" \
+              --output "$RUNNER_TEMP/psd2json-input.zip" > "$RUNNER_TEMP/psd2json-final-url.txt"
+            python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          final_url = open(os.path.join(os.environ["RUNNER_TEMP"], "psd2json-final-url.txt"), encoding="utf-8").read().strip()
+          parsed = urlparse(final_url)
+          allowed = {"github.com", "raw.githubusercontent.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com", "githubusercontent.com"}
+          if parsed.scheme != "https" or parsed.hostname not in allowed:
+              raise SystemExit("Final redirected URL must remain on an approved GitHub host")
+          PY
+          else
+            echo "Provide release_tag or psd2json_url" >&2
+            exit 2
+          fi
+          test -s "$RUNNER_TEMP/psd2json-input.zip"
+
+      - name: Prepare committed PSD2JSON sample fixture
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          base64 --decode fixtures/psd2json-sample-package.zip.b64 > "$RUNNER_TEMP/psd2json-input.zip"
+          unzip -t "$RUNNER_TEMP/psd2json-input.zip"
+          test -s "$RUNNER_TEMP/psd2json-input.zip"
+
+      - name: Install pinned PNG composition dependency
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push'
+        run: python3 -m pip install --disable-pip-version-check Pillow==11.1.0
+
+      - name: Run PSD source inventory unit tests
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push'
+        run: python3 -m unittest discover -s ci/tests -p 'test_*.py'
+
+      - name: Convert PSD2JSON with live public Planner and Generator
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          SOURCE_GUARD_ARGS=()
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            SOURCE_GUARD_ARGS+=(--expected-source-file total.psd --expected-canvas 1050x677)
+          fi
+          python3 ci/psd2json-to-spine.py --input "$RUNNER_TEMP/psd2json-input.zip" --output "$RUNNER_TEMP/generated-spine.zip" --extract-dir "$RUNNER_TEMP/spine-package" "${SOURCE_GUARD_ARGS[@]}" | tee artifacts/conversion-report.json
+          echo "SPINE_ZIP_DIR=$RUNNER_TEMP/spine-package" >> "$GITHUB_ENV"
+
+      - name: Import converted ZIP and evaluate animation poses in Spine Runtime
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push'
+        run: node ci/spine-runtime-zip-check.mjs
+
+      - name: Upload conversion and Runtime reports
+        if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push')
+        uses: actions/upload-artifact@v4
+        with:
+          name: psd2json-spine-runtime-${{ github.run_id }}
+          path: |
+            artifacts/conversion-report.json
+            artifacts/runtime-report.json
+            ${{ runner.temp }}/generated-spine.zip
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Summarize acceptance scope
+        if: always()
+        run: |
+          {
+            echo "## PSD2JSON to Spine Runtime acceptance"
+            echo "- Runner: public GitHub-hosted ubuntu-24.04"
+            echo "- Input: public PSD2JSON JSON + transparent PNG ZIP"
+            echo "- Conversion: public Studio Planner and Generator services"
+            echo "- Runtime: official @esotericsoftware/spine-core 4.3.16"
+            echo "- No iMac, self-hosted runner, private checkout, or repository token"
+            echo "- Runtime parsing and pose evaluation are not Spine Editor GUI rendering"
+          } >> "$GITHUB_STEP_SUMMARY"
