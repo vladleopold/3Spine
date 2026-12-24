@@ -149,15 +149,15 @@ jobs:
           echo "SPINE_ZIP_DIR=$RUNNER_TEMP/spine-package" >> "$GITHUB_ENV"
 
       - name: Import converted ZIP and evaluate animation poses in Spine Runtime
-        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         run: node ci/spine-runtime-zip-check.mjs
 
       - name: Install Chromium for headless WebGL evidence
-        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         run: npx playwright install --with-deps chromium
 
       - name: Render Spine animation in official WebGL Player
-        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         run: node ci/spine-webgl-render-check.mjs
 
       - name: Upload conversion and Runtime reports
