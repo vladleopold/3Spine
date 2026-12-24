@@ -173,6 +173,31 @@ def extract_spine_zip(data: bytes, destination: str) -> None:
         archive.extractall(destination)
 
 
+
+def embed_source_layer_inventory(spine_zip: bytes, inventory: list[dict], source_file_name: str | None) -> bytes:
+    """Append auditable source-layer provenance without altering Spine runtime assets."""
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(spine_zip), "r") as source:
+        if "source-layer-inventory.json" in source.namelist():
+            raise ValueError("Generator ZIP already contains source-layer-inventory.json")
+        with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as target:
+            for info in source.infolist():
+                target.writestr(info, source.read(info.filename))
+            payload = {
+                "schemaVersion": 1,
+                "sourceFileName": source_file_name,
+                "layerCount": len(inventory),
+                "exportedLayerCount": sum(1 for layer in inventory if layer["exported"]),
+                "excludedLayerCount": sum(1 for layer in inventory if not layer["exported"]),
+                "layers": inventory,
+            }
+            target.writestr(
+                "source-layer-inventory.json",
+                json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"),
+            )
+    return output.getvalue()
+
+
 def png_data_uri(data: bytes) -> str:
     return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
 
@@ -344,6 +369,7 @@ def main() -> int:
         "sourceFileName": source_file_name,
         "scene": scene,
     })
+    spine_zip = embed_source_layer_inventory(spine_zip, source_layer_inventory, source_file_name)
     with open(args.output, "wb") as output:
         output.write(spine_zip)
     extract_spine_zip(spine_zip, args.extract_dir)
