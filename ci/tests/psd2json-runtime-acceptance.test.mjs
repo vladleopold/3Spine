@@ -85,7 +85,7 @@ test('Planner prompt explicitly requires a playable animation clip with transfor
 
 
 test('manual production dispatch is pinned to the approved total.psd source and canvas', () => {
-  assert.match(workflow, /--expected-source-file total\\.psd/);
+  assert.match(workflow, /--expected-source-file total\.psd/);
   assert.match(workflow, /--expected-canvas 1050x677/);
   assert.match(converter, /--expected-source-file/);
   assert.match(converter, /--expected-canvas/);
