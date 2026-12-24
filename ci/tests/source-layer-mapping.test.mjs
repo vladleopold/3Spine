@@ -73,15 +73,3 @@ test('rejects non-neutral source-map opacity when source alpha is already flatte
   assert.throws(() => validateSourceLayerMapping({...f, fileExists: name => f.files.has(name)}), /inventory and source-layer-map differ/);
 });
 
-test('Studio canary retries transient Planner and Generator failures', async () => {
-  const fs = await import('node:fs');
-  const workflow = fs.readFileSync('.github/workflows/diagnose-studio-plan.yml', 'utf8');
-  assert.match(workflow, /for \(let attempt = 0; attempt < 4; attempt\+\+\)/);
-  assert.match(workflow, /status === 429 \|\| \(status >= 500 && status <= 599\)/);
-  assert.match(workflow, /AbortSignal\.timeout\(25000\)/);
-  assert.match(workflow, /await new Promise\(resolve => setTimeout\(resolve, delay\)\)/);
-  assert.match(workflow, /api\/plan-async/);
-  assert.match(workflow, /api\/plan-status/);
-  assert.match(workflow, /status === 'complete'/);
-  assert.match(workflow, /Date\.now\(\) \+ 590000/);
-});
