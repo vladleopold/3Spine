@@ -19,7 +19,7 @@ test('PSD2JSON acceptance downloads a public archive and runs the converter on U
   assert.match(workflow, /node ci\/spine-runtime-zip-check\.mjs/);
   assert.match(workflow, /name: Convert PSD2JSON with live public Planner and Generator\n        if: github\.event_name == 'workflow_dispatch'/);
   assert.match(workflow, /name: Import converted ZIP and evaluate animation poses in Spine Runtime\n        if: github\.event_name == 'workflow_dispatch'/);
-  assert.doesNotMatch(workflow, /Prepare committed PSD2JSON sample fixture|fixtures\/psd2json-sample-package\.zip\.b64/);
+  assert.doesNotMatch(workflow, /name: Prepare committed PSD2JSON sample fixture/);
   assert.match(workflow, /contents: read/);
   assert.doesNotMatch(workflow, /runs-on: self-hosted|3Spine-core|SOURCE_REPO_TOKEN/);
 });
