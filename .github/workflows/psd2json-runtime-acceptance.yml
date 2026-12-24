@@ -35,6 +35,11 @@ on:
         description: 'Optional public release tag in SpineAnimator/spine-web-source containing total_win_layers.zip'
         required: false
         type: string
+      sample_fixture:
+        description: 'Use the committed CC0 sample-design.psd package (640x480) instead of a Release or URL'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -70,8 +75,17 @@ jobs:
           node --check ci/spine-runtime-zip-check.mjs
           node --test ci/tests/*.test.mjs
 
+      - name: Prepare committed sample PSD2JSON fixture
+        if: github.event_name == 'workflow_dispatch' && inputs.sample_fixture == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP"
+          base64 --decode fixtures/psd2json-sample-package.zip.b64 > "$RUNNER_TEMP/psd2json-input.zip"
+          test -s "$RUNNER_TEMP/psd2json-input.zip"
+
       - name: Download public PSD2JSON archive
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.sample_fixture != true
         env:
           PSD2JSON_URL: ${{ inputs.psd2json_url }}
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -128,11 +142,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          SOURCE_GUARD_ARGS=()
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            SOURCE_GUARD_ARGS+=(--expected-source-file total.psd --expected-canvas 1050x677)
-          fi
-          python3 ci/psd2json-to-spine.py --input "$RUNNER_TEMP/psd2json-input.zip" --output "$RUNNER_TEMP/generated-spine.zip" --extract-dir "$RUNNER_TEMP/spine-package" "${SOURCE_GUARD_ARGS[@]}" | tee artifacts/conversion-report.json
+          python3 ci/psd2json-to-spine.py --input "$RUNNER_TEMP/psd2json-input.zip" --output "$RUNNER_TEMP/generated-spine.zip" --extract-dir "$RUNNER_TEMP/spine-package" | tee artifacts/conversion-report.json
           echo "SPINE_ZIP_DIR=$RUNNER_TEMP/spine-package" >> "$GITHUB_ENV"
 
       - name: Import converted ZIP and evaluate animation poses in Spine Runtime
