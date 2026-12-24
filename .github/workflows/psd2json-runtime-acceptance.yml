@@ -79,7 +79,7 @@ jobs:
           node --test ci/tests/*.test.mjs
 
       - name: Prepare committed sample PSD2JSON fixture
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.sample_fixture == true)
+        if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.sample_fixture == true)
         shell: bash
         run: |
           set -euo pipefail
@@ -140,7 +140,7 @@ jobs:
         run: python3 -m unittest discover -s ci/tests -p 'test_*.py'
 
       - name: Convert PSD2JSON with live public Planner and Generator
-        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -161,7 +161,7 @@ jobs:
         run: node ci/spine-webgl-render-check.mjs
 
       - name: Upload conversion and Runtime reports
-        if: always() && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
+        if: always() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v4
         with:
           name: psd2json-spine-runtime-${{ github.run_id }}
@@ -174,7 +174,7 @@ jobs:
           retention-days: 14
 
       - name: Publish pinned native handoff package
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/isolated-psd2json-runtime-main-20261224'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: psd2json-run138-native-input
