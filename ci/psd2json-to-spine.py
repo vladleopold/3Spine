@@ -57,11 +57,11 @@ def read_archive(path: str) -> tuple[dict, dict[str, bytes]]:
                     nested.append(data)
                 else:
                     files[info.filename] = data
-        json_names = [n for n in files if n.lower().endswith(".json")]
-        if json_names:
-            if len(json_names) != 1:
-                raise ValueError("Archive must contain exactly one PSD2JSON JSON document")
-            metadata = json.loads(files[json_names[0]].decode("utf-8-sig"))
+        psd2json_names = [n for n in files if PurePosixPath(n).name.lower() == "psd2json.json"]
+        if psd2json_names:
+            if len(psd2json_names) != 1:
+                raise ValueError("Archive must contain exactly one psd2json.json document")
+            metadata = json.loads(files[psd2json_names[0]].decode("utf-8-sig"))
             if not isinstance(metadata, dict) or not isinstance(metadata.get("size"), list):
                 raise ValueError("Input JSON is not a PSD2JSON document")
             return metadata, files
