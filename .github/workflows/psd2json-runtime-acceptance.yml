@@ -88,7 +88,7 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check Pillow==11.1.0
 
       - name: Convert PSD2JSON with live public Planner and Generator
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push'
         shell: bash
         run: |
           set -euo pipefail
@@ -101,7 +101,7 @@ jobs:
           echo "SPINE_ZIP_DIR=$RUNNER_TEMP/spine-package" >> "$GITHUB_ENV"
 
       - name: Import converted ZIP and evaluate animation poses in Spine Runtime
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push'
         run: node ci/spine-runtime-zip-check.mjs
 
       - name: Upload conversion and Runtime reports
