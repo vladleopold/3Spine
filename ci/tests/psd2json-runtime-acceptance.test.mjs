@@ -24,6 +24,6 @@ test('PSD2JSON converter validates layers and calls the live Planner and Generat
   assert.match(converter, /spine-studio\.spine-animator-f8692224\.workers\.dev\/api\/plan/);
   assert.match(converter, /spine-generator\.spine-animator-f8692224\.workers\.dev\/api\/build/);
   assert.match(converter, /timeout=45/);
-  assert.match(converter, /timeout=60/);
+  assert.match(converter, /timeout=60/);\n  assert.match(converter, /retryable = \{429, 500, 502, 503, 504\}/);\n  assert.match(converter, /range\(4\)/);
   assert.match(workflow, /SPINE_ZIP_DIR/);
 });
