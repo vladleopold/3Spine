@@ -76,7 +76,7 @@ jobs:
           node --test ci/tests/*.test.mjs
 
       - name: Prepare committed sample PSD2JSON fixture
-        if: github.event_name == 'workflow_dispatch' && inputs.sample_fixture == true
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.sample_fixture == true)
         shell: bash
         run: |
           set -euo pipefail
@@ -137,7 +137,7 @@ jobs:
         run: python3 -m unittest discover -s ci/tests -p 'test_*.py'
 
       - name: Convert PSD2JSON with live public Planner and Generator
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -146,11 +146,11 @@ jobs:
           echo "SPINE_ZIP_DIR=$RUNNER_TEMP/spine-package" >> "$GITHUB_ENV"
 
       - name: Import converted ZIP and evaluate animation poses in Spine Runtime
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         run: node ci/spine-runtime-zip-check.mjs
 
       - name: Upload conversion and Runtime reports
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always() && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v4
         with:
           name: psd2json-spine-runtime-${{ github.run_id }}
