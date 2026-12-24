@@ -112,6 +112,7 @@ jobs:
           path: |
             artifacts/conversion-report.json
             artifacts/runtime-report.json
+            ${{ runner.temp }}/generated-spine.zip
           if-no-files-found: warn
           retention-days: 14
 
