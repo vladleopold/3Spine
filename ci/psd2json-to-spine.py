@@ -318,7 +318,9 @@ def main() -> int:
                 "sourceRecordId": layer.get("id") or layer.get("recordId"),
                 "kind": "raster",
                 "visible": bool(layer.get("visible", True)),
-                "opacity": layer.get("opacity", 255),
+                # PSD2JSON flattenOpacity=true bakes layer opacity into PNG alpha.
+                # Keep original opacity in source_layer_inventory, but do not ask Planner to animate/reapply it.
+                "opacity": 1.0,
                 "depth": layer.get("depth", 0),
                 "groupPath": parents,
                 "bounds": layer_bounds,
