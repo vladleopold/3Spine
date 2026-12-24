@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const workflow = fs.readFileSync('.github/workflows/psd2json-runtime-acceptance.yml', 'utf8');
+const converter = fs.readFileSync('ci/psd2json-to-spine.py', 'utf8');
+
+test('PSD2JSON acceptance downloads a public archive and runs the converter on Ubuntu', () => {
+  assert.match(workflow, /runs-on: ubuntu-24\.04/);
+  assert.match(workflow, /psd2json_url:/);
+  assert.match(workflow, /--proto-redir =https/);
+  assert.match(workflow, /--max-redirs 5/);
+  assert.match(workflow, /url_effective/);
+  assert.match(workflow, /Final redirected URL must remain on an approved GitHub host/);
+  assert.match(workflow, /raw\.githubusercontent\.com/);
+  assert.match(workflow, /release-assets\.githubusercontent\.com/);
+  assert.match(workflow, /github\.com.*raw\.githubusercontent\.com.*objects\.githubusercontent\.com.*release-assets\.githubusercontent\.com.*githubusercontent\.com/s);
+  assert.match(workflow, /Prepare committed PSD2JSON sample fixture/);
+  assert.match(workflow, /github.event_name == 'pull_request'/);
+  assert.match(workflow, /github.event_name == 'push'/);
+  assert.match(workflow, /fixtures\/psd2json-sample-package.zip.b64/);
+  assert.match(workflow, /python3 ci\/psd2json-to-spine\.py/);
+  assert.match(workflow, /node ci\/spine-runtime-zip-check\.mjs/);
+  assert.match(workflow, /contents: read/);
+  assert.doesNotMatch(workflow, /runs-on: self-hosted|3Spine-core|SOURCE_REPO_TOKEN/);
+});
+
+test('PSD2JSON converter validates layers and calls the live Planner and Generator', () => {
+  assert.match(converter, /psd2json_names/);
+  assert.match(converter, /layers_manifest\.json/);
+  assert.match(converter, /sourceLayers/);
+  assert.match(converter, /sourceFileName/);
+  assert.match(converter, /sourceName/);
+  assert.match(converter, /sourceIndex/);
+  assert.match(converter, /spine-plan-api\.spine-animator-f8692224\.workers\.dev\/api\/plan-async/);
+  assert.match(converter, /spine-plan-api\.spine-animator-f8692224\.workers\.dev\/api\/plan-status/);
+  assert.match(converter, /def request_plan\(/);
+  assert.match(converter, /status == "complete"/);
+  assert.match(converter, /status == "failed"/);
+  assert.match(converter, /Do not create any animation tracks with property opacity/i);
+  assert.match(converter, /use x, y, rotation, scaleX, and scaleY tracks instead/i);
+  assert.match(converter, /time\.monotonic\(\) \+ 590/);
+  assert.doesNotMatch(converter, /spine-studio\.spine-animator-f8692224\.workers\.dev\/api\/plan/);
+  assert.match(converter, /spine-generator\.spine-animator-f8692224\.workers\.dev\/api\/build/);
+  assert.match(converter, /timeout=45/);
+  assert.match(converter, /timeout=60/);
+  assert.match(converter, /retryable = \{429, 500, 502, 503, 504\}/);
+  assert.match(converter, /range\(4\)/);
+  assert.match(converter, /startswith\(b"PK\\x03\\x04"\)/);
+  assert.match(workflow, /SPINE_ZIP_DIR/);
+  assert.match(workflow, /generated-spine\.zip/);
+});
+
+test('Spine Runtime samples intermediate animation poses instead of only the returned-to-rest endpoint', () => {
+  const runtimeChecker = fs.readFileSync('ci/spine-runtime-zip-check.mjs', 'utf8');
+  assert.match(runtimeChecker, /\[0\.25,\s*0\.5,\s*0\.75,\s*0\.9\]/);
+  assert.match(runtimeChecker, /evaluatePose\(R, data, animation\.name, duration \* fraction\)/);
+  assert.match(runtimeChecker, /sampledPoses\.some\(pose => pose !== start\)/);
+});

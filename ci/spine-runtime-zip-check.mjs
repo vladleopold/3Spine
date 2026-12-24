@@ -82,8 +82,10 @@ async function main() {
     const duration = Number(animation.duration || 0);
     if (!(duration > 0)) continue;
     const start = evaluatePose(R, data, animation.name, 0);
-    const end = evaluatePose(R, data, animation.name, Math.max(0.001, duration * 0.9));
-    if (start !== end) movingAnimations.push(animation.name);
+    const sampleFractions = [0.25, 0.5, 0.75, 0.9];
+    const sampledPoses = sampleFractions.map(fraction =>
+      evaluatePose(R, data, animation.name, duration * fraction));
+    if (sampledPoses.some(pose => pose !== start)) movingAnimations.push(animation.name);
   }
   assert.ok(movingAnimations.length > 0,
     'runtime loaded animation tracks but no animation changed the evaluated skeleton pose');
