@@ -314,10 +314,25 @@ def main() -> int:
     parser.add_argument("--input", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--extract-dir", required=True)
+    parser.add_argument("--expected-source-file")
+    parser.add_argument("--expected-canvas", help="Expected PSD canvas as WIDTHxHEIGHT")
     args = parser.parse_args()
 
     metadata, files = read_archive(args.input)
     width, height = metadata["size"]
+    source_file_name = (metadata.get("name") or metadata.get("fileName")
+                        or metadata.get("filename") or metadata.get("sourceFileName"))
+    if args.expected_source_file:
+        actual_name = os.path.basename(str(source_file_name or ""))
+        if actual_name != args.expected_source_file:
+            raise ValueError(f"Source PSD filename mismatch: expected {args.expected_source_file}, got {actual_name or 'missing'}")
+    if args.expected_canvas:
+        try:
+            expected_width, expected_height = (int(value) for value in args.expected_canvas.lower().split("x", 1))
+        except (TypeError, ValueError):
+            raise ValueError("--expected-canvas must use WIDTHxHEIGHT")
+        if (width, height) != (expected_width, expected_height):
+            raise ValueError(f"Source PSD canvas mismatch: expected {expected_width}x{expected_height}, got {width}x{height}")
     if (not isinstance(width, int) or not isinstance(height, int)
             or width < 1 or height < 1 or width * height > MAX_PIXELS):
         raise ValueError("Invalid PSD2JSON canvas dimensions")
@@ -410,8 +425,6 @@ def main() -> int:
     image_buffer = io.BytesIO()
     composite.save(image_buffer, format="PNG")
     composite_uri = png_data_uri(image_buffer.getvalue())
-    source_file_name = (metadata.get("name") or metadata.get("fileName")
-                        or metadata.get("filename") or metadata.get("sourceFileName"))
     source_layer_inventory = build_source_layer_inventory(metadata.get("layers"))
     body = {
         "image": composite_uri,
