@@ -122,6 +122,6 @@ test('Spine 4.3 WebGL player acceptance captures rendered frames in headless Chr
   assert.match(renderer, /renderedFrameCount/);
   assert.match(renderer, /path\.join\(assets, page\)/);
   assert.match(renderer, /WebGL/);
-  assert.match(renderer, /pathname === '\\/'/);
+  assert.ok(renderer.includes("pathname === '/'"));
   assert.ok(!renderer.includes('page.setContent('), 'the browser must load a served page instead of navigating to a missing root');
 });
