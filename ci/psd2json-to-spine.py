@@ -193,9 +193,12 @@ def main() -> int:
         raise ValueError("PSD2JSON export must use flattenOpacity=true")
 
     layers = []
+    source_layers = []
+    source_index_counter = 0
     composite = Image.new("RGBA", (width, height), (0, 0, 0, 0))
 
     def visit(items: list, parents: list[str] | None = None) -> None:
+        nonlocal source_index_counter
         parents = parents or []
         if not isinstance(items, list):
             raise ValueError("PSD2JSON group layers must be an array")
@@ -209,6 +212,8 @@ def main() -> int:
                     raise ValueError("Unsupported group blend mode: " + mode)
                 visit(layer.get("layers"), parents + [label])
                 continue
+            source_index = source_index_counter
+            source_index_counter += 1
             if layer.get("empty") is True:
                 continue
             if layer.get("empty") is not False:
@@ -234,10 +239,28 @@ def main() -> int:
             normalized = io.BytesIO()
             image.save(normalized, format="PNG")
             composite.alpha_composite(image, (x, y))
+            export_id = f"source-layer-{source_index}"
+            layer_bounds = {"x": x, "y": y, "width": right - x, "height": bottom - y}
             layers.append({
-                "id": "/".join(parents + [label]),
+                "id": export_id,
                 "image": png_data_uri(normalized.getvalue()),
-                "bounds": {"x": x, "y": y, "width": right - x, "height": bottom - y},
+                "bounds": layer_bounds,
+            })
+            source_layers.append({
+                "id": export_id,
+                "sourceName": label,
+                "sourceIndex": source_index,
+                "sourceRecordId": layer.get("id") or layer.get("recordId"),
+                "kind": "raster",
+                "visible": bool(layer.get("visible", True)),
+                "opacity": layer.get("opacity", 255),
+                "depth": layer.get("depth", 0),
+                "groupPath": parents,
+                "bounds": layer_bounds,
+                "selected": bool(layer.get("selected", False)),
+                "exported": True,
+                "exportId": export_id,
+                "excludedReason": None,
             })
 
     visit(metadata.get("layers"))
@@ -253,9 +276,13 @@ def main() -> int:
     image_buffer = io.BytesIO()
     composite.save(image_buffer, format="PNG")
     composite_uri = png_data_uri(image_buffer.getvalue())
+    source_file_name = (metadata.get("name") or metadata.get("fileName")
+                        or metadata.get("filename") or metadata.get("sourceFileName"))
     body = {
         "image": composite_uri,
         "layers": layers,
+        "sourceLayers": source_layers,
+        "sourceFileName": source_file_name,
         "description": "Animate this layered PSD composition while preserving every source layer, its initial pose, positions and draw order.",
         "instructions": "Preserve all source layers, canvas dimensions, layer bounds and draw order. Do not flatten the scene. Do not create any animation tracks with property opacity; use x, y, rotation, scaleX, and scaleY tracks instead.",
     }
@@ -271,6 +298,8 @@ def main() -> int:
     spine_zip = request_zip({
         "canvas": {"width": width, "height": height},
         "layers": layers,
+        "sourceLayers": source_layers,
+        "sourceFileName": source_file_name,
         "scene": scene,
     })
     with open(args.output, "wb") as output:
