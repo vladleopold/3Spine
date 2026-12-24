@@ -44,7 +44,7 @@ on:
         type: boolean
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: psd2json-runtime-acceptance-${{ github.ref }}
@@ -171,6 +171,16 @@ jobs:
             ${{ runner.temp }}/generated-spine.zip
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Publish pinned native handoff package
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: psd2json-run138-native-input
+          name: PSD2JSON Run #138 native handoff input
+          target_commitish: ${{ github.sha }}
+          files: ${{ runner.temp }}/generated-spine.zip
+          fail_on_unmatched_files: true
 
       - name: Summarize acceptance scope
         if: always()
