@@ -37,4 +37,5 @@ test('PSD2JSON converter validates layers and calls the live Planner and Generat
   assert.match(converter, /range\(4\)/);
   assert.match(converter, /startswith\(b"PK\\x03\\x04"\)/);
   assert.match(workflow, /SPINE_ZIP_DIR/);
+  assert.match(workflow, /generated-spine\.zip/);
 });
