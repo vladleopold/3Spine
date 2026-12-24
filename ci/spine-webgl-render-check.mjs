@@ -27,6 +27,11 @@ for (const page of new Set(pages)) {
 const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
   let file;
+  if (pathname === '/') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"><link rel="stylesheet" href="/player.css"></head><body style="margin:0;background:#222"><div id="player-container" style="width:960px;height:720px"></div><script src="/player.js"></script></body></html>');
+    return;
+  }
   if (pathname.startsWith('/assets/')) {
     file = path.resolve(assets, '.' + pathname.slice('/assets'.length));
     if (!file.startsWith(assets + path.sep)) file = null;
@@ -47,8 +52,7 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.goto('http://127.0.0.1:' + address.port + '/');
-  await page.setContent('<!doctype html><html><head><link rel="stylesheet" href="/player.css"></head><body style="margin:0;background:#222"><div id="player-container" style="width:960px;height:720px"></div><script src="/player.js"></script></body></html>', { waitUntil: 'load' });
+  await page.goto('http://127.0.0.1:' + address.port + '/', { waitUntil: 'load' });
   await page.evaluate(() => {
     window.__spineReady = false;
     window.__spineFailure = null;
