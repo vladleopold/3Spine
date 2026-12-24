@@ -59,4 +59,8 @@ test('Studio canary retries transient Planner and Generator failures', async () 
   assert.match(workflow, /status === 429 \|\| \(status >= 500 && status <= 599\)/);
   assert.match(workflow, /AbortSignal\.timeout\(25000\)/);
   assert.match(workflow, /await new Promise\(resolve => setTimeout\(resolve, delay\)\)/);
+  assert.match(workflow, /api\/plan-async/);
+  assert.match(workflow, /api\/plan-status/);
+  assert.match(workflow, /status === 'complete'/);
+  assert.match(workflow, /Date\.now\(\) \+ 590000/);
 });
