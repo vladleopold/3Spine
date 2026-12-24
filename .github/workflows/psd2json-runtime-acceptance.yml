@@ -14,6 +14,7 @@ on:
       - 'ci/tests/source-layer-mapping.test.mjs'
       - 'ci/source-layer-mapping.mjs'
       - 'ci/spine-runtime-zip-check.mjs'
+      - 'ci/spine-webgl-render-check.mjs'
       - 'fixtures/psd2json-sample-package.zip.b64'
   pull_request:
     paths:
