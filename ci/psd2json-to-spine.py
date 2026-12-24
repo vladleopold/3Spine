@@ -7,7 +7,6 @@ import base64
 import io
 import json
 import os
-import re
 import stat
 import sys
 import urllib.request
@@ -126,33 +125,53 @@ def main() -> int:
 
     layers = []
     composite = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    for layer in metadata.get("layers", []):
-        if not isinstance(layer, dict) or layer.get("set") is True or layer.get("empty") is True:
-            continue
-        if layer.get("empty") is not False:
-            raise ValueError("Layer empty-state metadata is missing")
-        bounds = layer.get("bounds")
-        if not isinstance(bounds, list) or len(bounds) != 4:
-            raise ValueError("Layer bounds are missing: " + str(layer.get("name")))
-        x, y, right, bottom = [int(round(float(v))) for v in bounds]
-        if x < 0 or y < 0 or right <= x or bottom <= y or right > width or bottom > height:
-            raise ValueError("Layer bounds are outside the PSD canvas: " + str(layer.get("name")))
-        name = unquote(str(layer.get("path") or ""))
-        if not safe_member(name) or not name.lower().endswith(".png") or name not in files:
-            raise ValueError("Missing or unsafe PNG asset for layer: " + str(layer.get("name")))
-        data = files[name]
-        with Image.open(io.BytesIO(data)) as source:
-            image = source.convert("RGBA")
-        if abs(image.width - (right - x)) > 1 or abs(image.height - (bottom - y)) > 1:
-            raise ValueError("Layer PNG dimensions do not match bounds: " + str(layer.get("name")))
-        if image.size != (right - x, bottom - y):
-            image = image.resize((right - x, bottom - y))
-        composite.alpha_composite(image, (x, y))
-        layers.append({
-            "id": str(layer.get("name") or f"layer-{layer.get('index', len(layers))}"),
-            "image": png_data_uri(data),
-            "bounds": {"x": x, "y": y, "width": right - x, "height": bottom - y},
-        })
+
+    def visit(items: list, parents: list[str] | None = None) -> None:
+        parents = parents or []
+        if not isinstance(items, list):
+            raise ValueError("PSD2JSON group layers must be an array")
+        for layer in items:
+            if not isinstance(layer, dict):
+                raise ValueError("PSD2JSON contains invalid layer metadata")
+            label = str(layer.get("name") or "unnamed")
+            if layer.get("set") is True:
+                mode = str(layer.get("blendMode", "")).lower()
+                if mode not in ("normal", "pass through", "pass-through", "passthrough"):
+                    raise ValueError("Unsupported group blend mode: " + mode)
+                visit(layer.get("layers"), parents + [label])
+                continue
+            if layer.get("empty") is True:
+                continue
+            if layer.get("empty") is not False:
+                raise ValueError("Layer empty-state metadata is missing: " + label)
+            if str(layer.get("blendMode", "normal")).lower() != "normal":
+                raise ValueError("Unsupported layer blend mode: " + label)
+            bounds = layer.get("bounds")
+            if not isinstance(bounds, list) or len(bounds) != 4:
+                raise ValueError("Layer bounds are missing: " + label)
+            x, y, right, bottom = [int(round(float(v))) for v in bounds]
+            if x < 0 or y < 0 or right <= x or bottom <= y or right > width or bottom > height:
+                raise ValueError("Layer bounds are outside the PSD canvas: " + label)
+            name = unquote(str(layer.get("path") or ""))
+            if not safe_member(name) or not name.lower().endswith(".png") or name not in files:
+                raise ValueError("Missing or unsafe PNG asset for layer: " + label)
+            data = files[name]
+            with Image.open(io.BytesIO(data)) as source:
+                image = source.convert("RGBA")
+            if abs(image.width - (right - x)) > 1 or abs(image.height - (bottom - y)) > 1:
+                raise ValueError("Layer PNG dimensions do not match bounds: " + label)
+            if image.size != (right - x, bottom - y):
+                image = image.resize((right - x, bottom - y))
+            normalized = io.BytesIO()
+            image.save(normalized, format="PNG")
+            composite.alpha_composite(image, (x, y))
+            layers.append({
+                "id": "/".join(parents + [label]),
+                "image": png_data_uri(normalized.getvalue()),
+                "bounds": {"x": x, "y": y, "width": right - x, "height": bottom - y},
+            })
+
+    visit(metadata.get("layers"))
     if not layers:
         raise ValueError("PSD2JSON contains no non-empty raster layers")
 
@@ -171,7 +190,8 @@ def main() -> int:
     if (len(scene.get("nodes") or []) < len(layers)
             or not (scene.get("clips") or [])
             or validation.get("initialPosePreserved") is not True
-            or validation.get("drawOrderPreserved") is not True):
+            or validation.get("drawOrderPreserved") is not True
+            or validation.get("sourceLayers") != len(layers)):
         raise ValueError("Planner did not preserve source layers and initial scene state")
     spine_zip = request_zip({
         "canvas": {"width": width, "height": height},
