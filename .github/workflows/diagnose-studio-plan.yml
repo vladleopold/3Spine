@@ -1,6 +1,10 @@
 name: Diagnose public Studio planner (synthetic 2-layer source)
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/diagnose-studio-plan.yml'
+      - 'ci/spine-runtime-zip-check.mjs'
   push:
     branches: [main]
     paths: ['.github/workflows/diagnose-studio-plan.yml']
@@ -19,9 +23,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Checkout public runtime harness
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install pinned Spine 4.3 runtime
+        run: npm install --no-save --no-package-lock --ignore-scripts @esotericsoftware/spine-core@4.3.16
       - name: Verify production three times with synthetic source-preserving scenes and ZIPs
         shell: bash
         run: |
@@ -91,3 +101,37 @@ jobs:
           unzip -Z -1 /tmp/qa-spine.zip | grep -x 'skeleton.json'
           unzip -Z -1 /tmp/qa-spine.zip | grep -E '^images/.+\.png$'
           echo PRODUCTION_TWO_LAYER_SCENE_AND_ZIP_TRIPLICATE_PASS
+
+      - name: Safely extract planner ZIP for runtime import
+        run: |
+          python3 - <<'PY'
+          import os, stat, zipfile
+          from pathlib import PurePosixPath
+          archive = '/tmp/qa-spine.zip'
+          destination = '/tmp/qa-spine-package'
+          with zipfile.ZipFile(archive) as zf:
+              names = zf.namelist()
+              if 'skeleton.json' not in names or 'skeleton.atlas' not in names:
+                  raise SystemExit('Planner ZIP must contain skeleton.json and skeleton.atlas at its root')
+              for info in zf.infolist():
+                  name = info.filename
+                  path = PurePosixPath(name)
+                  mode = info.external_attr >> 16
+                  if path.is_absolute() or '..' in path.parts or chr(92) in name:
+                      raise SystemExit('Unsafe ZIP member path: ' + name)
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit('Symbolic links are not accepted: ' + name)
+              zf.extractall(destination)
+          PY
+      - name: Import generated planner ZIP into Spine Runtime
+        env:
+          SPINE_ZIP_DIR: /tmp/qa-spine-package
+        run: node ci/spine-runtime-zip-check.mjs
+      - name: Upload Spine Runtime report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-planner-spine-runtime-${{ github.run_id }}
+          path: artifacts/runtime-report.json
+          if-no-files-found: warn
+          retention-days: 14

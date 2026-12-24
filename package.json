@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test ci/tests/spine-link-licensed-e2e-workflow.test.mjs"
+    "test": "node --test ci/tests/*.test.mjs"
   },
   "dependencies": {
     "playwright": "1.63.0"
